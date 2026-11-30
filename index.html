@@ -134,10 +134,10 @@ form.panel input{min-height:44px}
 "use strict";
 const FORM_VERSION="V6";
 /* ============================ DONNÉES DE RÉFÉRENCE ============================ */
-const QUOTAS=[ // note d'échantillonnage : questionnaires complets par territoire et classe de superficie
- {s:"805",n:"Belfaa",c:[21,13,4]},{s:"806",n:"Oukhrib",c:[26,15,10]},{s:"807",n:"Toussous",c:[25,12,6]},
- {s:"808",n:"Tin Ait Brahim",c:[14,10,8]},{s:"809",n:"El Khmis",c:[23,13,8]},{s:"IP",n:"Irrigation privée",c:[83,48,28]}];
-const QUOTA_TOTAL=367;
+const QUOTAS=[ // note d'échantillonnage (367) portée à 400 pour marge, même répartition : questionnaires complets par territoire et classe de superficie
+ {s:"805",n:"Belfaa",c:[23,14,4]},{s:"806",n:"Oukhrib",c:[28,16,11]},{s:"807",n:"Toussous",c:[27,13,7]},
+ {s:"808",n:"Tin Ait Brahim",c:[15,11,9]},{s:"809",n:"El Khmis",c:[25,14,9]},{s:"IP",n:"Irrigation privée",c:[91,52,31]}];
+const QUOTA_TOTAL=400;
 const CLASSES={"1":"0 – 2 ha","2":"2 – 5 ha","3":"> 5 ha"};
 const TERRITOIRES=[["805","805 Belfaa"],["806","806 Oukhrib"],["807","807 Toussous"],["808","808 Tin Ait Brahim"],["809","809 El Khmis"],["IP","Irrigation privée"]];
 const YN=[["1","Oui"],["2","Non"]];
