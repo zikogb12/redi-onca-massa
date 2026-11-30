@@ -183,7 +183,6 @@ const MODULES=[
  {id:"A1",t:"one",l:"Le répondant est-il le chef d'exploitation ?",o:[["1","Oui"],["2","Non, gérant"],["3","Non, membre de la famille"]]},
  {id:"A1b",t:"text",l:"Nom et prénom du chef d'exploitation"},
  {id:"A1c",t:"text",l:"Nom et prénom du répondant",rel:a=>a.A1==="2"||a.A1==="3"},
- {id:"A1d",t:"text",l:"N° de CIN du chef d'exploitation (facultatif)",req:false},
  {id:"A2",t:"one",l:"Sexe du chef d'exploitation",o:[["1","Homme"],["2","Femme"]]},
  {id:"A3",t:"int",l:"Âge du chef d'exploitation",u:"ans",min:15,max:100},
  {id:"A4",t:"one",l:"Niveau d'instruction",o:[["0","Aucun"],["1","Coranique / alphabétisation"],["2","Primaire"],["3","Secondaire"],["4","Supérieur"]]},
@@ -309,10 +308,13 @@ const MODULES=[
  {id:"K0p",t:"text",l:"Préciser les autres charges fixes",rel:a=>num((a.K0||{}).autre)>0},
  {id:"K1",t:"multi",l:"Au cours des 3 dernières années, avez-vous obtenu ou souscrit…",o:[["0","Rien"],["1","Crédit bancaire ou de microfinance"],["2","Subvention FDA (hors goutte-à-goutte)"],["3","Autre aide publique"],["4","Assurance agricole (multirisque climatique)"]],ex:["0"]},
  {id:"K1p",t:"text",l:"Préciser l'autre aide publique",rel:a=>has(a.K1,"3")},
- {id:"K2",t:"one",l:"Acceptez-vous d'être recontacté chaque année pour cette enquête ?",o:YN},
- {id:"K3",t:"tel",l:"Numéro de téléphone du chef d'exploitation",rel:a=>a.K2==="1"},
- {id:"K4",t:"one",l:"Observation de l'enquêteur : fiabilité des réponses",o:[["1","Fiable"],["2","Moyennement fiable"],["3","Peu fiable"]]},
- {id:"K4t",code:"K4b",t:"textarea",l:"Remarques de l'enquêteur",req:false}
+ {id:"A1d",code:"K2",t:"text",l:"N° de CIN du chef d'exploitation",req:false,h:"Si le répondant n'est pas le chef d'exploitation : remplir au moins une des deux CIN (chef ou répondant).",chk:a=>emptyVal(a.A1d)&&(a.A1==="1"||emptyVal(a.A1e))?(a.A1==="1"?"Réponse obligatoire.":"Remplir au moins une CIN : chef d'exploitation ou répondant."):null},
+ {id:"A1e",code:"K3",t:"text",l:"N° de CIN du répondant",req:false,rel:a=>a.A1==="2"||a.A1==="3"},
+ {id:"K2",code:"K4",t:"one",l:"Acceptez-vous d'être recontacté chaque année pour cette enquête ?",o:YN},
+ {id:"K3",code:"K5",t:"tel",l:"Numéro de téléphone du chef d'exploitation",req:false,rel:a=>a.K2==="1",h:"Si le répondant n'est pas le chef d'exploitation : remplir au moins un des deux numéros (chef ou répondant).",chk:a=>emptyVal(a.K3)&&(a.A1==="1"||emptyVal(a.K3r))?(a.A1==="1"?"Réponse obligatoire.":"Remplir au moins un numéro : chef d'exploitation ou répondant."):null},
+ {id:"K3r",code:"K6",t:"tel",l:"Numéro de téléphone du répondant",req:false,rel:a=>a.K2==="1"&&(a.A1==="2"||a.A1==="3")},
+ {id:"K4",code:"K7",t:"one",l:"Observation de l'enquêteur : fiabilité des réponses",o:[["1","Fiable"],["2","Moyennement fiable"],["3","Peu fiable"]]},
+ {id:"K4t",code:"K7b",t:"textarea",l:"Remarques de l'enquêteur",req:false}
 ]}
 ];
 // Listes du module E : engrais (E2) et traitements contre maladies (E3a) et ravageurs (E3b)
@@ -449,7 +451,7 @@ function derive(f){
   F12:(cs.some(c=>c.D8==="5")||a.H2==="1"||a.H4==="1"||a.H4==="2")?"1":"2"};
 }
 const cod=v=>typeof v==="string"&&/^\d{1,6}$/.test(v)?Number(v):(v??""); // codes de réponse en nombres
-const PRIV=["A1b","A1c","A1d","K3"]; // noms et téléphone : onglet Contacts uniquement
+const PRIV=["A1b","A1c","A1d","A1e","K3","K3r"]; // noms et téléphone : onglet Contacts uniquement
 // Tables à plat pour le classeur
 function flatten(s){
  const d=derive(s);
@@ -490,7 +492,7 @@ function flatten(s){
   if(c.E2==="1")(c.E2l||[]).forEach(x=>put("engrais","",x.t,x));
   Object.keys(PHY_LISTS).forEach(y=>{if(c[y]==="1")(c[PHY_LISTS[y][0]]||[]).forEach(m=>(m.tr||[]).forEach(x=>put(PHY_LISTS[y][3],m.m||"",x.n,x)))})});
  if(s.status!=="complet")intr.length=0;
- const contact={id_questionnaire:s.id,id_exploitation:s.a.idExpl,nom_chef:s.a.A1b||"",nom_repondant:s.a.A1c||"",cin:s.a.A1d||"",telephone:s.a.K3||"",commune:s.a.commune||"",douar:s.a.douar||""};
+ const contact={id_questionnaire:s.id,id_exploitation:s.a.idExpl,nom_chef:s.a.A1b||"",nom_repondant:s.a.A1c||"",cin_chef:s.a.A1d||"",cin_repondant:s.a.A1e||"",telephone_chef:s.a.K3||"",telephone_repondant:s.a.K3r||"",commune:s.a.commune||"",douar:s.a.douar||""};
  return{main:r,cult,elv,intr,contact};
 }
 function dictRows(){
@@ -772,7 +774,7 @@ function quotaNote(f){
 function renderForm(){
  const f=S.form,vm=visibleMods(f);if(!vm.includes(S.mod))S.mod=vm[0];
  const m=MODULES[S.mod],pos=vm.indexOf(S.mod);
- const errMods=new Set(vm.filter(i=>i<S.mod&&Object.keys(modErrors(i,f)).length));
+ const errMods=new Set(vm.filter(i=>i!==S.mod&&(i<S.mod||f.seen&&f.seen[i])&&Object.keys(modErrors(i,f)).length));(f.seen=f.seen||{})[S.mod]=1;
  let h=`<div class="stack"><div class="row"><button class="btn small ghost" data-act="quit">← Mes questionnaires</button><span class="spacer"></span><span class="mono muted">${esc(f.a.idExpl||"sans identifiant")}</span></div>
  <div class="progress" aria-hidden="true"><i style="width:${Math.round(100*(pos+1)/vm.length)}%"></i></div>
  <nav class="modnav" aria-label="Modules">${vm.map(i=>`<button data-go="${i}" aria-current="${i===S.mod}" class="${errMods.has(i)?"err":""}">${esc(MODULES[i].code)}</button>`).join("")}</nav>
@@ -932,7 +934,8 @@ function persistDraft(){if(!S.form)return;S.form.updatedAt=Date.now();S.drafts[S
 function goto(i){S.mod=i;S.errors={};render();window.scrollTo(0,0)}
 function step(dir){
  const f=S.form,vm=visibleMods(f),pos=vm.indexOf(S.mod);
- if(dir>0){const e=modErrors(S.mod,f);if(Object.keys(e).length){S.errors=e;render();const el=document.querySelector(".invalid,.err-msg");if(el)el.scrollIntoView({block:"center"});toast("Corriger les réponses signalées");return}}
+ if(dir>0){const e=modErrors(S.mod,f);if(Object.keys(e).length){if(MODULES[S.mod].id==="m0"||stopped(f)){S.errors=e;render();const el=document.querySelector(".invalid,.err-msg");if(el)el.scrollIntoView({block:"center"});toast("Corriger les réponses signalées");return}
+  toast("Module "+MODULES[S.mod].code+" incomplet : à compléter avant de finaliser")}}
  if(dir>0&&stopped(f)&&S.mod===0){finish();return}
  const nx=vm[pos+dir];if(nx!=null)goto(nx);
 }
@@ -971,7 +974,7 @@ document.addEventListener("click",async ev=>{
  const d=b.dataset;
  if(d.act==="login")return; // géré par submit
  if(d.view){S.view=d.view;S.detail=null;S.detailSub=null;render();if(d.view==="admin")refresh(true);return}
- if(d.go){if(+d.go>S.mod){for(const i of visibleMods(S.form)){if(i>=+d.go)break;const e=modErrors(i,S.form);if(Object.keys(e).length){goto(i);S.errors=e;render();toast("Module "+MODULES[i].code+" incomplet");return}}}goto(+d.go);return}
+ if(d.go){if(+d.go>S.mod){const m0=MODULES.findIndex(m=>m.id==="m0");if(+d.go>m0&&Object.keys(modErrors(m0,S.form)).length){goto(m0);S.errors=modErrors(m0,S.form);render();toast("Compléter d'abord le module 0");return}}goto(+d.go);return}
  if(d.unblock){const s=S.outbox.find(x=>x.id===d.unblock);if(!s)return;S.outbox=S.outbox.filter(x=>x.id!==s.id);const f=toForm(s);f.seq=null;f.a.idExpl="";assignId(f);S.drafts[s.id]=f;saveLocal();S.form=f;S.mod=0;S.errors={};S.view="form";render();toast("Nouvel identifiant : "+f.a.idExpl);return}
  if(d.delout){if(b.dataset.confirm!=="1"){b.dataset.confirm="1";b.textContent="Confirmer";setTimeout(()=>{if(b.isConnected){b.dataset.confirm="";b.textContent="Supprimer"}},3000);return}S.outbox=S.outbox.filter(x=>x.id!==d.delout);saveLocal();render();return}
  if(d.resume){S.form=S.drafts[d.resume];if(!S.form.elv)S.form.elv={};S.mod=0;S.errors={};S.view="form";render();return}
