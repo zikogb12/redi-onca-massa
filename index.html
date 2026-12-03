@@ -42,6 +42,8 @@ header.top .in{max-width:860px;margin:0 auto;padding-left:max(16px,env(safe-area
 h1,h2,h3{font-family:var(--f-display);font-stretch:85%;text-wrap:balance;margin:0}
 h1{font-size:28px;font-weight:800} h2{font-size:21px;font-weight:700} h3{font-size:16px;font-weight:700}
 .eyebrow{font:500 11px var(--f-mono);text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.ar{display:block;direction:rtl;text-align:right;unicode-bidi:isolate;font:500 16px/1.6 "Noto Naskh Arabic","Segoe UI",Tahoma,"Arial",sans-serif;color:var(--ink,#1a1a1a);text-transform:none;letter-spacing:0;margin-top:2px}
+label .ar{font-size:15px} h1 .ar{font-size:20px;font-weight:700;margin-top:4px} .eyebrow .ar{font-size:13px;font-weight:600}
 .stack{display:flex;flex-direction:column;gap:14px}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
@@ -171,7 +173,7 @@ const MODULES=[
  {id:"douar",code:"0.3b",t:"text",l:"Douar"},
  {id:"gps",code:"0.4",t:"group",l:"Coordonnées GPS (degrés décimaux)",h:"Toucher « Relever la position » devant l'exploitation (siège ou parcelle principale).",f:[["lat","Latitude",-90,90],["lon","Longitude",-180,180],["acc","Précision (m)",0,100000,false]],req:false,dec:true},
  {id:"codeEnq",code:"0.5",t:"auto",l:"Code enquêteur"},
- {id:"consent",code:"0.6",t:"one",l:"Lire en entier : « Nous réalisons, pour l'ONCA, une enquête sur les exploitations agricoles de la zone afin de mieux adapter le conseil agricole. L'entretien dure environ 40 minutes. Votre participation est volontaire : vous pouvez refuser de répondre à une question ou arrêter à tout moment, sans aucune conséquence sur les services ou aides dont vous bénéficiez. Vos réponses sont confidentielles et ne seront utilisées que de façon anonyme, à des fins statistiques (loi 09-08). Acceptez-vous de participer ? »",o:YN,stop:"2"},
+ {id:"consent",code:"0.6",t:"one",l:"Lire en entier : « Nous réalisons, pour l'ONCA, une enquête sur les exploitations agricoles de la zone afin de mieux adapter le conseil agricole. Votre participation est volontaire : vous pouvez refuser de répondre à une question ou arrêter à tout moment, sans aucune conséquence sur les services ou aides dont vous bénéficiez. Vos réponses sont confidentielles et ne seront utilisées que de façon anonyme, à des fins statistiques (loi 09-08). Acceptez-vous de participer ? »",o:YN,stop:"2"},
  {id:"motifRefus",code:"0.6b",t:"one",l:"Motif du refus",o:[["1","Manque de temps"],["2","Méfiance / crainte d'un contrôle"],["3","Pas intéressé"],["4","Autre"]],rel:a=>a.consent==="2"},
  {id:"motifRefusP",code:"0.6c",t:"text",l:"Préciser le motif",rel:a=>a.consent==="2"&&a.motifRefus==="4"},
  {id:"active",code:"0.7",t:"one",l:"L'exploitation a-t-elle été cultivée pendant la campagne 2025-2026 ?",o:YN,rel:a=>a.consent==="1"},
@@ -180,7 +182,7 @@ const MODULES=[
  {id:"B1",code:"0.9",t:"dec",l:"Superficie agricole exploitée",u:"ha",min:0.01,max:5000,rel:a=>a.consent==="1",chk:a=>num(a.B1)>num(a.supTot)?"La superficie exploitée dépasse la superficie totale (0.8).":null}
 ]},
 {id:"mA",code:"A",title:"Exploitant et ménage",min:4,qs:[
- {id:"A1",t:"one",l:"Le répondant est-il le chef d'exploitation ?",o:[["1","Oui"],["2","Non, gérant"],["3","Non, membre de la famille"]]},
+ {id:"A1",t:"one",l:"Le répondant est-il le chef d'exploitation ?",o:[["1","Oui"],["2","Non, gérant"],["3","Non, membre de la famille"]],h:"Chef d'exploitation (صاحب الضيعة) : celui qui exploite la ferme, propriétaire ou non."},
  {id:"A1b",t:"text",l:"Nom et prénom du chef d'exploitation"},
  {id:"A1c",t:"text",l:"Nom et prénom du répondant",rel:a=>a.A1==="2"||a.A1==="3"},
  {id:"A2",t:"one",l:"Sexe du chef d'exploitation",o:[["1","Homme"],["2","Femme"]]},
@@ -349,6 +351,23 @@ const ELV_FIELDS=[
  ["L13","L13 Transhumance et autres charges (DH)","dec",0,1e9]
 ];
 
+
+
+/* ============================ ARABE (darija) : questions seulement, réponses en français ============================ */
+const AR_Q={"commune": "الجماعة", "douar": "الدوار", "consent": "« نقوم، لفائدة المكتب الوطني للاستشارة الفلاحية، ببحث حول الضيعات الفلاحية بالمنطقة من أجل ملاءمة الاستشارة الفلاحية بشكل أفضل. مشاركتكم تطوعية: يمكنكم رفض الإجابة عن أي سؤال أو التوقف في أي وقت، دون أي تأثير على الخدمات أو الدعم الذي تستفيدون منه. أجوبتكم سرية ولن تُستعمل إلا بشكل مجهول ولأغراض إحصائية (القانون 09-08). هل توافقون على المشاركة؟ »", "motifRefus": "علاش ما بغيتيش تشارك؟", "motifRefusP": "وضّح السبب", "active": "واش خدمتي الضيعة فالموسم الفلاحي 2025-2026؟", "derCamp": "آخر موسم خدمتي فيه الضيعة؟", "supTot": "شحال المساحة ديال الضيعة كاملة (اللي مخدومة واللي ما مخدوماش، حتى البور)؟", "B1": "شحال المساحة اللي كتخدم فيها؟", "A1": "واش نتا هو صاحب الضيعة؟", "A1b": "الاسم الكامل ديال صاحب الضيعة", "A1c": "الاسم الكامل ديالك", "A2": "صاحب الضيعة راجل ولا مرا؟", "A3": "شحال فعمر صاحب الضيعة؟", "A4": "شنو هو المستوى الدراسي ديال صاحب الضيعة؟", "A5": "واش الفلاحة هي الخدمة الأساسية ديالك؟", "A6": "شحال من واحد من العائلة كيخدم فالضيعة؟", "A7": "شنو نوع التيليفون اللي كتستعمل؟", "A8": "واش كتستعمل الواتساب؟", "A9": "واش كتقرا الميساجات (SMS) بوحدك؟", "A10": "فالدار، شكون اللي كيقرر عادة فـ…", "A11": "واش كاين شي واحد فالعائلة عندو إعاقة ولا مرض مزمن كيمنعو يخدم؟", "B2": "الأرض اللي كتخدم: واش ملك، كرا، شركة…؟", "B2p": "وضّح الوضعية الأخرى", "B3": "شحال المساحة اللي كتسقي؟", "B4": "منها شحال بالگوت أ گوت؟", "B5": "ومنها شحال بالرشاش ولا بالمساقي؟", "B6": "شحال المساحة اللي تحت السيرا؟", "B7": "فاش من عام ركبتي الگوت أ گوت؟", "B8": "واش خديتي دعم ديال الدولة (FDA) على الگوت أ گوت؟", "B9": "واش كتربي شي بهايم، ولا الدجاج، ولا النحل؟", "C1": "منين كتجيب الما ديال السقي فهاد الموسم؟", "C1p": "وضّح المصدر الآخر", "C2": "شنو هو المصدر الرئيسي؟", "C3": "بأشنو كتجبد الما من المصدر الرئيسي؟", "C4c": "واش كتعرف شحال ديال الما استهلكتي فهاد الموسم، بالكونطور ولا بالفاتورات؟", "C4": "شحال ديال الما استهلكتي فالموسم (م³)؟", "C5c": "واش كتعرف الصبيب ديال الموتور وشحال من ساعة كتجبد؟", "C5": "الصبيب × الساعات فالنهار × أيام السقي", "C6": "شحال كتقدّر الما اللي استهلكتي فالموسم؟", "C6b": "مؤشرات بديلة", "C7": "كيفاش كتعرف إمتى تسقي وشحال تسقي؟", "C7p": "وضّح الطريقة الأخرى", "C8": "واش كتدير السماد مع الما ديال السقي؟", "C9": "فهاد التلت مواسم اللخرين، واش لاحظتي…", "C10": "واش نتا راضي على الما ديال السقي اللي عندك؟", "C11": "واش عندك الأوزموز (جهاز تحلية الما ديال البير) فالضيعة؟", "C12": "شنو كدير بالما المالح اللي كيخرج من الأوزموز؟", "C12p": "وضّح شنو كدير بيه", "L14": "شحال من العلف اللي كتزرع كياكلوه البهايم ديالك (%)؟", "L15": "شنو كدير فالتوكال ديال البهايم؟", "L15p": "وضّح الطريقة الأخرى", "F1": "واش درتي تحليل ديال التربة فهاد التلت سنين اللخرين؟", "F2": "واش كتغطي الأرض (paillage) ولا كتزيد الغبار ولا الكومبوست؟", "F3": "واش درتي تحليل ديال الما ديال السقي فهاد التلت سنين اللخرين؟", "F5": "واش كتبدّل الزراعة فنفس البلاصة؟", "F6": "واش كتستعمل أصناف ولا پورت-گريف كيقاومو الملحة، السخونية ولا الأمراض؟", "F7": "واش زدتي شي معدات ولا أدوات جديدة هادي جوج سنين (سوند، ڤانات مبرمجة، تطبيق…)؟", "F9": "واش كتدير المكافحة المندمجة: الفخاخ، الحشرات النافعة، الدوا غير ملي كتوصل الإصابة للحد؟", "F10": "واش كتحترم الدوز والمدة قبل الجني اللي مكتوبين على الدوا؟", "F11": "واش عندك دفتر كتسجل فيه المصاريف والدوا؟", "F13": "البهايم – واش كتدير التلقيح الاصطناعي؟", "F14": "البهايم – واش كتلقح وكتدوي الطفيليات فوقت محدد؟", "F15": "البهايم – واش كتحافظ على النظافة فالحلاب وكتبرّد الحليب؟", "F16": "البهايم – واش كتستغل الغبار (كتخمّرو ولا كتفرقو فالأرض)؟", "F17": "البهايم – واش حسّنتي الشراب والكوري؟", "F18": "البهايم – واش عندك سجل ديال البهايم (الترقيم، الولادة، الدوا)؟", "G1": "فهاد 12 شهر اللخرة، واش جاتك شي نصيحة تقنية؟ منين؟", "G1p": "وضّح منين جاتك", "G2": "واش نتا راضي على النصائح ديال المستشار الفلاحي (ONCA / مركز الاستشارة الفلاحية)؟", "G3": "واش كتوصلك معلومات ولا تنبيهات (الجو، السقي، الأمراض)؟", "G4": "كيفاش كتوصلك؟", "G5": "آخر مرة جاك تنبيه، واش بدلتي السقي ولا درتي شي دوا؟", "G6": "فالمستقبل، كيفاش بغيتي توصلك التنبيهات؟", "G7": "شنو هما التلت مواضيع اللي بغيتي تتكوّن ولا تاخد فيهم نصائح، حسب الأهمية؟", "G7p": "وضّح الموضوع الآخر", "G8": "واش تشارك فالأنشطة ديال المشروع (أيام، تكوينات، مدارس فالحقل)؟", "H1": "واش نتا منخرط فـ…", "H1p": "وضّح التنظيم الآخر", "H2": "واش داخل فشي مشروع ديال التجميع (agrégation)؟", "H2b": "واش نتا مجمِّع ولا مجمَّع؟", "H3": "شنو هي السلسلة؟", "H3a": "شنو سمية المجمِّع؟", "H4": "واش عندك شي اتفاق ديال البيع مع شي مشترين (محطة التلفيف، مصدّر، معمل، سوبرمارشي)؟", "H4p": "شنو سمية المشتري؟", "I1": "فهاد التلت مواسم اللخرين، شنو هي الحوايج اللي نقصو ليك الإنتاج؟", "I1p": "وضّح شنو هو", "I1b": "شنو هي أخطر حاجة فيهم؟", "I1c": "فاش من موسم؟", "I1d": "شحال ضاع ليك من الإنتاج ديال الزراعة الرئيسية بسبابها (%)؟", "I2": "باش تواجه قلة الما ولا تقلبات الجو، شنو بدلتي؟", "I2p": "وضّح شنو بدلتي", "I3": "فهاد الخمس سنين اللخرين، واش بطلتي شي زراعة ولا كثر؟", "I3a": "شنو هما الزراعات اللي بطلتي؟", "I3ap": "وضّح الزراعات الأخرى اللي بطلتي", "I3b": "علاش؟", "I3bp": "وضّح السبب الآخر", "I4": "فهاد الخمس سنين اللخرين، واش دخلتي شي زراعة جديدة ولا كثر؟", "I4a": "شنو هما الزراعات الجديدة؟", "I4ap": "وضّح الزراعات الجديدة الأخرى", "I4b": "علاش؟", "I4bp": "وضّح السبب الآخر", "J1": "شحال النسبة ديال العيالات فالخدامة بالخلصة فالضيعة (الدايمين والموسميين)؟", "J2": "شحال كيشد الخدام الموسمي فالنهار عادة (درهم)؟", "J3": "شكون اللي كيدير الدوا؟", "J4": "شنو كيلبس باش يحمي راسو ملي كيدوي؟", "J5": "فين كتخبي الدوا؟", "J5p": "وضّح فين", "J6": "شنو كدير بالقراعي ديال الدوا الخاويين؟", "J6p": "وضّح شنو كدير بيهم", "J7": "شنو كدير بالبلاستيك القديم (السيرا، التغطية، تيوات الگوت أ گوت)؟", "J7p": "وضّح شنو كدير بيه", "J8": "واش كيخدمو فالضيعة شي دراري قل من 18 عام بالخلصة؟", "J9": "واش وقعت شي حادثة فالخدمة ديال الفلاحة فهاد 12 شهر اللخرة؟", "K0": "المصاريف الثابتة ديال الضيعة فموسم 2025-2026 (بالدرهم، 0 إلا ما كايناش)", "K0p": "وضّح المصاريف الأخرى", "K1": "فهاد التلت سنين اللخرين، واش خديتي…", "K1p": "وضّح الدعم الآخر", "A1d": "رقم البطاقة الوطنية ديال صاحب الضيعة", "A1e": "رقم البطاقة الوطنية ديالك", "K2": "واش توافق نعيطو ليك كل عام على هاد البحث؟", "K3": "رقم التيليفون ديال صاحب الضيعة", "K3r": "رقم التيليفون ديالك"};
+const AR_F={"A6.tot": "المجموع", "A6.fem": "منهم عيالات", "A6.jeu": "منهم شباب قل من 40 عام", "A10.cult": "اختيار الزراعات", "A10.intr": "شرا السلعة (الزريعة، السماد، الدوا…)", "A10.vente": "بيع المنتوج", "A10.form": "المشاركة فالتكوينات", "B5.asp": "الرشاش (هكتار)", "B5.grav": "المساقي (هكتار)", "C5.debit": "الصبيب (م³ فالساعة)", "C5.h": "شحال من ساعة فالنهار", "C5.j": "شحال من نهار ديال السقي فالموسم", "C6b.hs": "شحال من ساعة كتسقي فالسيمانة فوقت الذروة", "C6b.mois": "شحال من شهر كتسقي", "C6b.cv": "القوة ديال الموتور (شوفو)", "C10.qte": "فالكمية", "C10.qual": "فالجودة", "J2.hom": "الراجل", "J2.fem": "المرا", "K0.loyer": "كرا الأرض", "K0.assur": "التأمين الفلاحي", "K0.inter": "الفوائد ديال الكريديات", "K0.cotis": "الانخراطات: جمعية مستعملي الما، التعاونية، الجمعية", "K0.autre": "مصاريف أخرى"};
+const AR_L={"Culture": "شنو هي الزراعة؟", "Préciser la culture": "وضّح الزراعة", "Mode": "تحت السيرا ولا فالخلا؟", "Superficie (ha)": "شحال المساحة ديالها (هكتار)؟", "Nombre de cycles": "شحال من دورة درتي فالموسم؟", "Rendement en année normale (t / ha)": "شحال كتعطي فالعام العادي (طن فالهكتار)؟", "Production totale (t)": "شحال جبتي فالمجموع (طن)؟", "Quantité vendue (t)": "شحال بعتي (طن)؟", "Prix moyen de vente à la ferme (DH / t)": "بشحال بعتي الطن فالضيعة، فالمتوسط (درهم)؟", "Circuit principal": "فين بعتي كثر حاجة؟", "Préciser le circuit": "وضّح فين بعتي", "E1 Semences et plants : quantité par ha": "الزريعة والشتلة: شحال حطيتي فالهكتار", "E1 Unité": "الوحدة", "E1 Prix unitaire (DH / unité)": "بشحال الوحدة (درهم)", "E2 Engrais utilisés sur cette culture ?": "واش حطيتي السماد فهاد الزراعة؟", "E3a Maladies sur cette culture pendant la campagne ?": "واش جاتها شي مرض فهاد الموسم؟", "E3b Ravageurs sur cette culture pendant la campagne ?": "واش جاوها شي حشرات ولا آفات فهاد الموسم؟", "Type d'engrais": "نوع السماد", "Unité": "الوحدة", "Quantité par ha": "شحال فالهكتار", "Prix unitaire (DH / unité)": "بشحال الوحدة (درهم)", "Maladie (nom ou description)": "المرض", "Ravageur (nom ou description)": "الآفة", "Nom du traitement (produit)": "الدوا اللي درتي", "E4 Eau d'irrigation : volume total (m³ / ha)": "شحال ديال الما سقيتي بيه هاد الزراعة (م³ فالهكتار)؟", "E5 Énergie de pompage : électricité, gaz, gasoil (DH / ha)": "شحال خلصتي فالجبيد ديال الما: الضو، البوطة، الكازوال (درهم فالهكتار)؟", "E6 Mécanisation – travail du sol (DH / ha)": "الحرث وتوجاد الأرض بالماكينة (درهم فالهكتار)", "E7 Mécanisation – traitements (DH / ha)": "الدوا بالماكينة (درهم فالهكتار)", "E8 Transport (DH / ha)": "النقل (درهم فالهكتار)", "E9 Emballages : caisses, sacs (DH / ha)": "الصناديق والخناشي (درهم فالهكتار)", "E10 Autres intrants et fournitures : fumier, plastique, ficelle, tuteurs (DH / ha)": "حوايج أخرى: الغبار، البلاستيك، الخيط، القصب (درهم فالهكتار)", "E11 Main-d'œuvre salariée : journées par ha": "الخدامة بالخلصة: شحال من نهار خدمة فالهكتار؟", "E12 Coût d'une journée (DH / jour)": "بشحال النهار (درهم)؟", "E13 Main-d'œuvre familiale : journées par ha": "العائلة: شحال من نهار خدمة فالهكتار؟", "Préciser l'activité": "وضّح شنو كتربي", "L1 Nombre de vaches laitières": "شحال عندك دابا من بقرة حلوب؟", "L1 Nombre de bovins (veaux, taurillons, bœufs…)": "شحال عندك دابا من راس ديال البگر (عجول، عجول التسمين، تيران…)؟", "L1 Nombre d'ovins": "شحال عندك دابا من راس ديال الغنم؟", "L1 Nombre de caprins": "شحال عندك دابا من راس ديال المعز؟", "L1 Nombre de volailles": "شحال عندك دابا من دجاجة؟", "L1 Nombre de ruches": "شحال عندك دابا من خلية ديال النحل؟", "L1 Effectif (têtes)": "شحال عندك دابا من راس؟", "Préciser le produit": "وضّح المنتوج", "Préciser la catégorie": "وضّح الصنف", "Production totale": "شحال جبتي فالمجموع", "Quantité vendue totale": "شحال بعتي", "Nombre vendu": "شحال من راس بعتي", "Prix unitaire (DH / tête)": "بشحال الراس (درهم)", "L9 Aliments achetés : quantité (qx)": "العلف اللي شريتي: شحال من قنطار", "L9 Prix moyen (DH / qx)": "بشحال القنطار فالمتوسط", "L10 Frais vétérinaires et insémination (DH)": "البيطري والتلقيح الاصطناعي (درهم)", "L11 Traitements : déparasitage, désinfection (DH)": "دوا الطفيليات والتعقيم (درهم)", "L12 Main-d'œuvre salariée : quantité": "الخدامة بالخلصة: شحال", "L12 Unité": "بالنهار ولا بالشهر", "L12 Prix unitaire (DH / jour ou DH / mois)": "بشحال (درهم فالنهار ولا فالشهر)", "L13 Transhumance et autres charges (DH)": "الترحال ومصاريف أخرى (درهم)", "Description": "التفاصيل"};
+const AR_MOD={"m0": "التعريف والموافقة", "mA": "صاحب الضيعة والأسرة", "mB": "بنية الضيعة", "mC": "ماء السقي", "mD": "الزراعات، الإنتاج والتكاليف", "mL": "تربية الماشية", "mF": "الممارسات الفلاحية وممارسات تربية الماشية", "mG": "الاستشارة، المعلومة والتنبيه", "mH": "التنظيم، التجميع والتسويق", "mI": "المناخ والتكيف", "mJ": "الشغل والبيئة", "mK": "التكاليف الثابتة، التمويل والختام"};
+const arSpan=t=>t?`<span class="ar" dir="rtl" lang="ar">${esc(t)}</span>`:"";
+function arL(l){
+ if(AR_L[l])return arSpan(AR_L[l]);
+ let m;
+ if((m=l.match(/^Volume – (.+) \(m³ \/ ha\)$/)))return arSpan(`شحال من الما من ${m[1]} (م³ فالهكتار)`);
+ if((m=l.match(/^Prix unitaire – (.+) \(DH \/ m³\)$/)))return arSpan(`بشحال المتر المكعب من ${m[1]} (درهم)`);
+ if(/^E4 Prix de l'eau/.test(l))return arSpan("بشحال المتر المكعب ديال الما (درهم)؟");
+ if(/^Prix unitaire \(DH \/ /.test(l))return arSpan("بشحال الوحدة (درهم)");
+ return "";
+}
 
 /* ============================ ÉTAT ============================ */
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
@@ -619,7 +638,7 @@ function visibleMods(f){return MODULES.map((m,i)=>i).filter(i=>modVisible(MODULE
 function renderQ(q,f){
  const a=f.a,v=a[q.id],err=S.errors[q.id],code=q.code||q.id;
  let h=`<div class="q${err?" invalid":""}" data-q="${q.id}">`;
- const head=`<span class="code">${esc(code)}</span>${esc(q.l)}${q.u?` <span class="muted">(${esc(q.u)})</span>`:""}`;
+ const head=`<span class="code">${esc(code)}</span>${esc(q.l)}${q.u?` <span class="muted">(${esc(q.u)})</span>`:""}${arSpan(AR_Q[q.id])}`;
  if(q.t==="auto"){
   h+=`<div class="qt">${head}</div><div class="calc mono">${esc(v||"— choisir d'abord le territoire")}</div>`;
  }else if(q.t==="one"||q.t==="multi"){
@@ -629,16 +648,16 @@ function renderQ(q,f){
   h+=`</div>`;
  }else if(q.t==="grid"){
   h+=`<div class="qt">${head}</div><div class="gridq">`;
-  q.rows.forEach(([k,l])=>{const cur=(v||{})[k]||"";h+=`<label><span>${esc(l)}</span><select id="${q.id}-${k}" data-k="${q.id}" data-grid="${k}"><option value="">—</option>${q.o.map(([c,ll])=>`<option value="${c}" ${cur===c?"selected":""}>${esc(c+" · "+ll)}</option>`).join("")}</select></label>`});
+  q.rows.forEach(([k,l])=>{const cur=(v||{})[k]||"";h+=`<label><span>${esc(l)}${arSpan(AR_F[q.id+"."+k])}</span><select id="${q.id}-${k}" data-k="${q.id}" data-grid="${k}"><option value="">—</option>${q.o.map(([c,ll])=>`<option value="${c}" ${cur===c?"selected":""}>${esc(c+" · "+ll)}</option>`).join("")}</select></label>`});
   h+=`</div>`;
  }else if(q.t==="group"){
   h+=`<div class="qt">${head}</div><div class="inline">`;
-  q.f.forEach(([k,l])=>{h+=`<label>${esc(l)}<input type="number" inputmode="decimal" step="any" id="${q.id}-${k}" value="${esc((v||{})[k]??"")}" data-k="${q.id}" data-sub="${k}"></label>`});
+  q.f.forEach(([k,l])=>{h+=`<label>${esc(l)}${arSpan(AR_F[q.id+"."+k])}<input type="number" inputmode="decimal" step="any" id="${q.id}-${k}" value="${esc((v||{})[k]??"")}" data-k="${q.id}" data-sub="${k}"></label>`});
   h+=`</div>`;
   if(q.id==="gps")h+=`<div class="row"><button class="btn small" data-act="gps">Relever la position du téléphone</button></div><input type="text" id="gpslink" placeholder="ou coller un lien de carte" data-gps="1">`;
  }else if(q.t==="rank"){
   h+=`<div class="qt">${head}</div><div class="inline">`;
-  for(let r=0;r<q.n;r++){const cur=(v||[])[r]||"",dsc=(a[q.id+"d"]||[])[r]||"";h+=`<label>Priorité ${r+1}<select id="${q.id}-${r}" data-k="${q.id}" data-rank="${r}"><option value="">—</option>${q.o.map(([c,l])=>`<option value="${c}" ${cur===c?"selected":""}>${esc(l)}</option>`).join("")}</select></label><label>Description<input type="text" id="${q.id}-d${r}" value="${esc(dsc)}" data-k="${q.id}" data-rankd="${r}" placeholder="détails propres à l'exploitant"></label>`}
+  for(let r=0;r<q.n;r++){const cur=(v||[])[r]||"",dsc=(a[q.id+"d"]||[])[r]||"";h+=`<label>Priorité ${r+1}<select id="${q.id}-${r}" data-k="${q.id}" data-rank="${r}"><option value="">—</option>${q.o.map(([c,l])=>`<option value="${c}" ${cur===c?"selected":""}>${esc(l)}</option>`).join("")}</select></label><label>Description${arSpan(AR_L.Description)}<input type="text" id="${q.id}-d${r}" value="${esc(dsc)}" data-k="${q.id}" data-rankd="${r}" placeholder="détails propres à l'exploitant"></label>`}
   h+=`</div>`;
  }else if(q.t==="textarea"){
   h+=`<label class="qt" for="in-${q.id}">${head}</label><textarea id="in-${q.id}" data-k="${q.id}">${esc(v||"")}</textarea>`;
@@ -653,11 +672,11 @@ function renderQ(q,f){
  return h+`</div>`;
 }
 function fld(id,l,t,o,v,err,data){
- if(t==="one")return`<label>${esc(l)}<select id="${id}" ${data} ${err?'aria-invalid="true"':""}><option value="">—</option>${o.map(([cc,ll])=>`<option value="${cc}" ${v===cc?"selected":""}>${esc(ll)}</option>`).join("")}</select>${err?`<span class="err-msg">${esc(err)}</span>`:""}</label>`;
- return`<label>${esc(l)}<input type="${t==="text"?"text":"number"}" ${t!=="text"?'inputmode="decimal" step="any"':""} id="${id}" value="${esc(v??"")}" ${data}>${err?`<span class="err-msg">${esc(err)}</span>`:""}</label>`;
+ if(t==="one")return`<label>${esc(l)}${arL(l)}<select id="${id}" ${data} ${err?'aria-invalid="true"':""}><option value="">—</option>${o.map(([cc,ll])=>`<option value="${cc}" ${v===cc?"selected":""}>${esc(ll)}</option>`).join("")}</select>${err?`<span class="err-msg">${esc(err)}</span>`:""}</label>`;
+ return`<label>${esc(l)}${arL(l)}<input type="${t==="text"?"text":"number"}" ${t!=="text"?'inputmode="decimal" step="any"':""} id="${id}" value="${esc(v??"")}" ${data}>${err?`<span class="err-msg">${esc(err)}</span>`:""}</label>`;
 }
 function renderCultures(f){
- const n=f.nCult;let h=`<div class="q"><div class="qt"><span class="code">D0</span>Nombre de cultures (toutes les cultures de l'exploitation, dans l'ordre décroissant de superficie)</div><div class="choices">`;
+ const n=f.nCult;let h=`<div class="q"><div class="qt"><span class="code">D0</span>Nombre de cultures (toutes les cultures de l'exploitation, dans l'ordre décroissant de superficie)${arSpan("شحال من زراعة عندك فالضيعة؟ (كاملين، من الكبيرة للصغيرة فالمساحة)")}</div><div class="choices">`;
  [0,1,2,3,4,5,6,7,8,9,10,11,12].forEach(k=>h+=`<label class="chip${n===k?" on":""}"><input type="radio" name="nCult" value="${k}" ${n===k?"checked":""} data-ncult="1">${k}</label>`);
  h+=`</div>${S.errors._n?`<div class="err-msg">${esc(S.errors._n)}</div>`:""}<div class="hint">Quantités en tonnes. Charges par hectare de la culture : E1 et E4 en quantité et prix ; engrais et traitements un par un ; autres postes en DH/ha (0 si le poste n'existe pas).</div><datalist id="dl-eng">${ENGRAIS_SUG.map(x=>`<option value="${esc(x)}">`).join("")}</datalist></div>`;
  (f.cult||[]).forEach((c,i)=>{
@@ -665,9 +684,9 @@ function renderCultures(f){
   const E=CULT_FIELDS.filter(x=>x[0][0]==="E");
   const k=cultCalc(c,f.a);
   h+=`<div class="card"><h3><span class="code">Culture ${i+1}</span>${esc((CULTURES.find(x=>x[0]===c.D1)||[,""])[1]||"à choisir")}</h3>
-   <div class="eyebrow" style="margin-top:10px">Production et vente (D)</div><div class="inline">${D.map(([fk,l,t,o])=>fld(`c${i}-${fk}`,l,t,o,c[fk],S.errors[i+"."+fk],`data-c="${i}" data-f="${fk}"`)).join("")}</div>
+   <div class="eyebrow" style="margin-top:10px">Production et vente (D)${arSpan("الإنتاج والبيع")}</div><div class="inline">${D.map(([fk,l,t,o])=>fld(`c${i}-${fk}`,l,t,o,c[fk],S.errors[i+"."+fk],`data-c="${i}" data-f="${fk}"`)).join("")}</div>
    ${k.rdt!=null?`<div class="calc" style="margin-top:8px">Rendement : ${fmt(k.rdt,1)} t/ha${k.pbHa!=null?` · produit brut : ${fmt(k.pbHa)} DH/ha`:""}</div>`:""}
-   <div class="eyebrow" style="margin-top:12px">Charges par hectare (E)</div>${qpRows(E.filter(z=>/^E1[qup]$/.test(z[0])),c,`c${i}`,i+".",`data-c="${i}"`,"DH/ha")}
+   <div class="eyebrow" style="margin-top:12px">Charges par hectare (E)${arSpan("التكاليف في الهكتار")}</div>${qpRows(E.filter(z=>/^E1[qup]$/.test(z[0])),c,`c${i}`,i+".",`data-c="${i}"`,"DH/ha")}
    ${engHtml(c,i)}${phyHtml(c,i,"E3m")}${phyHtml(c,i,"E3r")}
    ${e4Html(c,i,f.a)}${qpRows(E.filter(z=>/^E(5|6|7|8|9|1[0-3])/.test(z[0])),c,`c${i}`,i+".",`data-c="${i}"`,"DH/ha")}
    ${k.pbHa!=null?`<div class="calc" style="margin-top:8px">Charges : ${fmt(k.ciHa+k.moHa)} DH/ha · marge brute : ${fmt(k.mbHa)} DH/ha</div>`:""}</div>`;
@@ -687,7 +706,7 @@ function e4Html(c,i,a){
 // Listes E2 (engrais) et E3 (traitements par maladie / ravageur)
 function inp(id,l,t,v,err,data,opts,list){
  if(t==="one")return fld(id,l,"one",opts,v,err,data);
- return`<label>${esc(l)}<input type="${t==="text"?"text":"number"}" ${t!=="text"?'inputmode="decimal" step="any"':""} ${list?`list="${list}"`:""} id="${id}" value="${esc(v??"")}" ${data}>${err?`<span class="err-msg">${esc(err)}</span>`:""}</label>`;
+ return`<label>${esc(l)}${arL(l)}<input type="${t==="text"?"text":"number"}" ${t!=="text"?'inputmode="decimal" step="any"':""} ${list?`list="${list}"`:""} id="${id}" value="${esc(v??"")}" ${data}>${err?`<span class="err-msg">${esc(err)}</span>`:""}</label>`;
 }
 function itemFields(x,idp,ep,data,units){
  return inp(idp+"-u","Unité","one",x.u,S.errors[ep+"u"],data+' data-f="u"',units)+inp(idp+"-q","Quantité par ha","dec",x.q,S.errors[ep+"q"],data+' data-f="q"')+inp(idp+"-p","Prix unitaire (DH / unité)","dec",x.p,S.errors[ep+"p"],data+' data-f="p"');
@@ -732,7 +751,7 @@ function qpRows(fields,o,idp,ep,data,unit){
 // Produits issus des animaux (P) et ventes d'animaux (A) : choix à cocher, chaque choix ouvre ses cases
 function elvItems(k,x,g){
  const L=g==="P"?PRODUITS[k]:ANIMAUX[k],cur=x[g]||{};
- let h=`<div class="eyebrow" style="margin-top:12px">${g==="P"?"Produits issus des animaux (campagne 2025-2026)":"Ventes d'animaux (campagne 2025-2026)"}</div><div class="choices">`;
+ let h=`<div class="eyebrow" style="margin-top:12px">${g==="P"?"Produits issus des animaux (campagne 2025-2026)":"Ventes d'animaux (campagne 2025-2026)"}${arSpan(g==="P"?"المنتجات الحيوانية (موسم 2025-2026)":"بيع الحيوانات (موسم 2025-2026)")}</div><div class="choices">`;
  L.forEach(([c,l])=>{const on=!!cur[c];h+=`<label class="chip${on?" on":""}"><input type="checkbox" value="${c}" ${on?"checked":""} data-elvg="${k}|${g}">${esc(l)}</label>`});
  h+=`</div>`;
  L.filter(([c])=>cur[c]).forEach(([c,l])=>{const it=cur[c],pre=`${k}.${g}.${c}.`,id=`e-${k}-${g}-${c}`,d=z=>`data-e="${k}" data-g="${g}" data-n="${c}" data-f="${z}"`,F=(z,lab,t,o)=>fld(`${id}-${z}`,lab,t,o,it[z],S.errors[pre+z],d(z));
@@ -747,16 +766,16 @@ function elvItems(k,x,g){
 }
 function renderElevage(f){
  const el=f.elv||{};
- let h=`<div class="q"><div class="qt"><span class="code">L0</span>Activités d'élevage pratiquées</div><div class="choices">`;
+ let h=`<div class="q"><div class="qt"><span class="code">L0</span>Activités d'élevage pratiquées${arSpan("شنو كتربي؟")}</div><div class="choices">`;
  ACTIVITES.forEach(([k,l])=>{const on=!!el[k];h+=`<label class="chip${on?" on":""}"><input type="checkbox" value="${k}" ${on?"checked":""} data-elvsel="1">${esc(l)}</label>`});
  h+=`</div>${S.errors._elv?`<div class="err-msg">${esc(S.errors._elv)}</div>`:""}<div class="hint">Vaches laitières : uniquement les vaches. Veaux, taurillons et bœufs : cocher « Bovins viande ». Remplir une activité entière (effectif, produits, ventes d'animaux, charges) avant de passer à la suivante.</div></div>`;
  ACTIVITES.filter(([k])=>el[k]).forEach(([k,l])=>{const x=el[k],c=elvCalc(x);
   const F=(keys)=>ELV_FIELDS.filter(z=>keys.includes(z[0])).map(([fk,ll,t,o])=>fld(`e-${k}-${fk}`,ll,t,o,x[fk],S.errors[k+"."+fk],`data-e="${k}" data-f="${fk}"`)).join("");
   h+=`<div class="card"><h3><span class="code">Activité</span>${esc(l)}</h3>
    ${k==="autre"?`<div class="inline">${fld(`e-${k}-Lp`,"Préciser l'activité","text",null,x.Lp,S.errors[k+".Lp"],`data-e="${k}" data-f="Lp"`)}</div>`:""}
-   <div class="eyebrow" style="margin-top:10px">Effectif actuel (jour de l'enquête)</div><div class="inline">${fld(`e-${k}-L1`,"L1 "+EFF_LBL[k],"int",null,x.L1,S.errors[k+".L1"],`data-e="${k}" data-f="L1"`)}</div>
+   <div class="eyebrow" style="margin-top:10px">Effectif actuel (jour de l'enquête)${arSpan("العدد الحالي (يوم البحث)")}</div><div class="inline">${fld(`e-${k}-L1`,"L1 "+EFF_LBL[k],"int",null,x.L1,S.errors[k+".L1"],`data-e="${k}" data-f="L1"`)}</div>
    ${elvItems(k,x,"P")}${elvItems(k,x,"A")}
-   <div class="eyebrow" style="margin-top:12px">Charges de l'activité sur la campagne : quantité × prix unitaire</div>${qpRows(ELV_FIELDS.filter(z=>/^L(9|1[0-3])/.test(z[0])),x,`e-${k}`,k+".",`data-e="${k}"`,"DH")}
+   <div class="eyebrow" style="margin-top:12px">Charges de l'activité sur la campagne : quantité × prix unitaire${arSpan("تكاليف النشاط خلال الموسم")}</div>${qpRows(ELV_FIELDS.filter(z=>/^L(9|1[0-3])/.test(z[0])),x,`e-${k}`,k+".",`data-e="${k}"`,"DH")}
    <div class="calc" style="margin-top:8px">Ventes : ${fmt(c.ventes)} DH · charges : ${fmt(c.ci+c.mo)} DH · marge brute : ${fmt(c.mb)} DH</div></div>`;
  });
  h+=MODULES.find(m=>m.id==="mL").qs.filter(q=>qVisible(q,f)).map(q=>renderQ(q,f)).join("");
@@ -778,7 +797,7 @@ function renderForm(){
  let h=`<div class="stack"><div class="row"><button class="btn small ghost" data-act="quit">← Mes questionnaires</button><span class="spacer"></span><span class="mono muted">${esc(f.a.idExpl||"sans identifiant")}</span></div>
  <div class="progress" aria-hidden="true"><i style="width:${Math.round(100*(pos+1)/vm.length)}%"></i></div>
  <nav class="modnav" aria-label="Modules">${vm.map(i=>`<button data-go="${i}" aria-current="${i===S.mod}" class="${errMods.has(i)?"err":""}">${esc(MODULES[i].code)}</button>`).join("")}</nav>
- <div><div class="eyebrow">Module ${esc(m.code)} · ${m.min} min · ${pos+1}/${vm.length}</div><h1>${esc(m.title)}</h1>${m.h?`<p class="hint">${esc(m.h)}</p>`:""}</div>
+ <div><div class="eyebrow">Module ${esc(m.code)} · ${m.min} min · ${pos+1}/${vm.length}</div><h1>${esc(m.title)}${arSpan(AR_MOD[m.id])}</h1>${m.h?`<p class="hint">${esc(m.h)}</p>`:""}</div>
  <div class="panel">`;
  if(m.custom==="cultures")h+=renderCultures(f);
  else if(m.custom==="elevage")h+=renderElevage(f);
