@@ -386,6 +386,8 @@ const CFG=window.REDI_CONFIG||{};
 const S={view:"home",user:LS.get("redi_user",null),api:(CFG.API_URL||"").trim()||LS.get("redi_api",""),
  quota:LS.get("redi_quota",{}),quotaEnq:LS.get("redi_quotaEnq",null),enqOpen:false,quotaAt:LS.get("redi_quotaAt",null),quotaOpen:false,mine:LS.get("redi_mine",[]),mineAt:LS.get("redi_mineAt",null),all:[],
  outbox:LS.get("redi_outbox",[]),drafts:LS.get("redi_drafts",{}),form:null,mod:0,errors:{},adminTab:"avancement",detail:null,detailSub:null,filter:"",note:"",loading:false};
+// Reprise des brouillons saisis avant la v6-12 : C3 (une seule énergie) devient une liste
+[...Object.values(S.drafts||{}),...(S.outbox||[])].forEach(d=>{if(d&&d.a&&typeof d.a.C3==="string")d.a.C3=d.a.C3?[d.a.C3]:[]});
 const app=document.getElementById("app");
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
