@@ -165,6 +165,9 @@ const has=(v,c)=>Array.isArray(v)&&v.includes(c);
 const num=v=>(v===""||v==null||isNaN(+v))?null:+v;
 const classeOf=s=>{const x=num(s);return x==null?"":x<2?"1":x<=5?"2":"3"};
 const CAMPAGNES=[["2425","2024-2025"],["2324","2023-2024"],["2223","2022-2023"],["avant","Avant 2022-2023"]];
+// B2s : superficies par mode de faire-valoir (si 2 modes ou plus) ; leur somme ne dépasse pas la superficie totale (0.8, à défaut 0.9)
+const B2SUM=a=>{const L=(a.B2||[]);if(L.length<2)return null;const t=L.reduce((x,c)=>x+(num(a["B2h"+c])||0),0),ref=num(a.supTot)!=null?num(a.supTot):num(a.B1);
+ return ref!=null&&t>ref+0.001?`La somme des superficies par mode de faire-valoir (${fmt(t,2)} ha) dépasse la superficie totale déclarée (${fmt(ref,2)} ha).`:null};
 const MODULES=[
 {id:"m0",code:"0",title:"Identification et consentement",min:2,qs:[
  {id:"strate",code:"0.2",t:"one",l:"Territoire",o:TERRITOIRES},
@@ -199,6 +202,13 @@ const MODULES=[
 {id:"mB",code:"B",title:"Structure de l'exploitation",min:3,h:"La superficie exploitée (B1) est reprise de 0.9.",qs:[
  {id:"B2",t:"multi",l:"Mode de faire-valoir",o:[["1","Melk"],["2","Location"],["3","Association"],["4","Indivision"],["6","Terres collectives"],["7","Habous"],["5","Autre"]]},
  {id:"B2p",t:"text",l:"Préciser l'autre mode de faire-valoir",rel:a=>has(a.B2,"5")},
+ {id:"B2h1",code:"B2s",t:"dec",l:"Superficie en melk",u:"ha",min:0,max:5000,rel:a=>has(a.B2,"1")&&(a.B2||[]).length>=2,chk:B2SUM},
+ {id:"B2h2",code:"B2s",t:"dec",l:"Superficie en location",u:"ha",min:0,max:5000,rel:a=>has(a.B2,"2")&&(a.B2||[]).length>=2,chk:B2SUM},
+ {id:"B2h3",code:"B2s",t:"dec",l:"Superficie en association",u:"ha",min:0,max:5000,rel:a=>has(a.B2,"3")&&(a.B2||[]).length>=2,chk:B2SUM},
+ {id:"B2h4",code:"B2s",t:"dec",l:"Superficie en indivision",u:"ha",min:0,max:5000,rel:a=>has(a.B2,"4")&&(a.B2||[]).length>=2,chk:B2SUM},
+ {id:"B2h6",code:"B2s",t:"dec",l:"Superficie en terres collectives",u:"ha",min:0,max:5000,rel:a=>has(a.B2,"6")&&(a.B2||[]).length>=2,chk:B2SUM},
+ {id:"B2h7",code:"B2s",t:"dec",l:"Superficie en habous",u:"ha",min:0,max:5000,rel:a=>has(a.B2,"7")&&(a.B2||[]).length>=2,chk:B2SUM},
+ {id:"B2h5",code:"B2s",t:"dec",l:"Superficie en autre mode",u:"ha",min:0,max:5000,rel:a=>has(a.B2,"5")&&(a.B2||[]).length>=2,chk:B2SUM},
  {id:"B3",t:"dec",l:"Superficie irriguée",u:"ha",min:0,max:5000,chk:a=>num(a.B3)>num(a.B1)?"La superficie irriguée dépasse la superficie exploitée (0.9).":null},
  {id:"B4",t:"dec",l:"dont superficie en goutte-à-goutte",u:"ha",min:0,max:5000,chk:a=>num(a.B4)>num(a.B3)?"Le goutte-à-goutte dépasse la superficie irriguée.":null},
  {id:"B5",t:"group",l:"dont superficie en aspersion / gravitaire",f:[["asp","Aspersion (ha)",0,5000],["grav","Gravitaire (ha)",0,5000]],dec:true,chk:a=>{const s=(num(a.B4)||0)+(num((a.B5||{}).asp)||0)+(num((a.B5||{}).grav)||0);return s>(num(a.B3)||0)+0.01?"Goutte-à-goutte + aspersion + gravitaire dépassent la superficie irriguée.":null}},
@@ -214,11 +224,8 @@ const MODULES=[
  {id:"C3",t:"multi",l:"Énergies de pompage utilisées",o:[["1","Électricité réseau"],["2","Solaire"],["3","Gaz butane"],["4","Gasoil"],["5","Sans pompage"]],ex:["5"]},
  {id:"C3b",t:"one",l:"Énergie de pompage principale",o:a=>(a.C3||[]).filter(c=>c!=="5").map(c=>[c,MODULES[3].qs.find(q=>q.id==="C3").o.find(x=>x[0]===c)[1]]),rel:a=>(a.C3||[]).filter(c=>c!=="5").length>1},
  {id:"C4c",code:"C4",t:"one",l:"Le volume d'eau de la campagne est-il connu par compteur ou factures ?",o:[["1","Oui, compteur"],["2","Oui, factures"],["3","Non"]]},
- {id:"C4",code:"C4v",t:"dec",l:"Volume d'eau consommé sur la campagne",u:"m³",min:0,max:5000000,rel:a=>a.C4c==="1"||a.C4c==="2"},
- {id:"C5c",code:"C5",t:"one",l:"Connaissez-vous le débit de la pompe et les heures de pompage ?",o:YN,rel:a=>a.C4c==="3"},
- {id:"C5",code:"C5v",t:"group",l:"Débit × heures par jour × jours d'irrigation",f:[["debit","Débit (m³/h)",0,500],["h","Heures / jour",0,24],["j","Jours sur la campagne",0,366]],dec:true,rel:a=>a.C4c==="3"&&a.C5c==="1"},
- {id:"C6",t:"dec",l:"Estimation du volume par l'exploitant",u:"m³",min:0,max:5000000,nsp:true,h:"Cocher « Ne sait pas » si aucune estimation n'est possible.",rel:a=>a.C4c==="3"&&a.C5c==="2"},
- {id:"C6b",t:"group",l:"Repère de secours",f:[["hs","Heures d'irrigation / semaine en pointe",0,168],["mois","Mois d'irrigation",0,12],["cv","Puissance pompe (CV)",0,500]],dec:true,req:false,rel:a=>a.C4c==="3"&&a.C5c==="2"&&a.C6==="NSP"},
+ {id:"C4s",code:"C4b",t:"one",l:"Avez-vous relevé ou suivi le volume d'eau consommé par l'exploitation sur l'année ?",o:YN,rel:a=>a.C4c==="1"||a.C4c==="2"},
+ {id:"C4",code:"C4v",t:"dec",l:"Volume d'eau consommé sur la campagne (déclaré)",u:"m³",min:0,max:5000000,rel:a=>(a.C4c==="1"||a.C4c==="2")&&a.C4s==="1"},
  {id:"C7",t:"multi",l:"Comment décidez-vous quand et combien irriguer ?",o:[["1","Habitude"],["2","Observation du sol / de la plante"],["3","Tensiomètre / sonde"],["4","Calcul selon l'ETP / météo"],["5","Conseil d'un technicien"],["6","Alerte reçue (SMS, application)"],["7","Tour d'eau imposé"],["8","Autre"]]},
  {id:"C7p",t:"text",l:"Préciser l'autre façon de décider",rel:a=>has(a.C7,"8")},
  {id:"C8",t:"one",l:"Pratiquez-vous la fertigation ?",o:[["1","Oui, selon un programme"],["2","Oui, sans programme"],["3","Non"]],rel:a=>num(a.B4)>0},
@@ -327,15 +334,16 @@ const ENGRAIS_SUG=["NPK","Ammonitrate","Urée","Sulfate d'ammonium","Nitrate de 
 const PHY_LISTS={E3m:["E3ml","E3a","Maladie","maladie",{un:"une",le:"la",ce:"cette"}],E3r:["E3rl","E3b","Ravageur","ravageur",{un:"un",le:"le",ce:"ce"}]};
 // Cultures (module D–E) : [clé, libellé, type, min|options, max]
 const CULT_FIELDS=[
- ["D1","Culture","one",CULTURES],["D1p","Préciser la culture","text"],["D2","Mode","one",[["1","Serre"],["2","Plein champ"]]],["D3","Superficie (ha)","dec",0.01,1000],["D4","Nombre de cycles","int",1,4],["D9","Rendement en année normale (t / ha)","dec",0,1000],
- ["D5","Production totale (t)","dec",0,100000],["D6","Quantité vendue (t)","dec",0,100000],["D7","Prix moyen de vente à la ferme (DH / t)","dec",0,1000000],
+ ["D1","Culture","one",CULTURES],["D1p","Préciser la culture","text"],["D2","Mode","one",[["1","Serre"],["2","Plein champ"]]],["D3","Superficie (ha)","dec",0.01,1000],["D4","Nombre de cycles","int",1,4],["D9","Rendement en année normale, par cycle (t / ha)","dec",0,1000],
+ ["D5","Production par cycle (t)","dec",0,100000],["D6","Quantité vendue par cycle (t)","dec",0,100000],["D7","Prix moyen de vente à la ferme (DH / t)","dec",0,1000000],
  ["D8","Circuit principal","one",[["1","Vente sur pied"],["2","Station de conditionnement"],["3","Intermédiaire (après récolte)"],["4","Marché de gros"],["5","Coopérative / agrégateur"],["6","Autoconsommation"],["7","Autre"]]],["D8p","Préciser le circuit","text"],
+ ["DW","Volume d'eau par ha et par cycle (m³)","dec",0,100000],
  // Charges par ha : E1 et E4 en quantité (q) × prix (p) ; E2 et E3 en listes (engrais, traitements) ; autres postes en DH/ha
  ["E1q","E1 Semences et plants : quantité par ha","dec",0,1e7],["E1u","E1 Unité","one",[["kg","kg"],["u","plants / unités"]]],["E1p","E1 Prix unitaire (DH / unité)","dec",0,1e6],
  ["E2","E2 Engrais utilisés sur cette culture ?","one",YN],
  ["E3m","E3a Maladies sur cette culture pendant la campagne ?","one",YN],
  ["E3r","E3b Ravageurs sur cette culture pendant la campagne ?","one",YN],
- ["E4q","E4 Eau d'irrigation : volume total (m³ / ha)","dec",0,1e6],["E4p","E4 Prix de l'eau (DH / m³)","dec",0,100],
+ ["E4p","E4 Prix de l'eau (DH / m³)","dec",0,100],
  ["E5","E5 Énergie de pompage : électricité, gaz, gasoil (DH / ha)","dec",0,1e7],
  ["E6","E6 Mécanisation – travail du sol (DH / ha)","dec",0,1e7],["E7","E7 Mécanisation – traitements (DH / ha)","dec",0,1e7],
  ["E8","E8 Transport (DH / ha)","dec",0,1e7],["E9","E9 Emballages : caisses, sacs (DH / ha)","dec",0,1e7],
@@ -355,12 +363,12 @@ const ELV_FIELDS=[
 
 
 /* ============================ ARABE (darija) : questions seulement, réponses en français ============================ */
-const AR_Q={"commune": "الجماعة", "douar": "الدوار", "consent": "« نقوم، لفائدة المكتب الوطني للاستشارة الفلاحية، ببحث حول الضيعات الفلاحية بالمنطقة من أجل ملاءمة الاستشارة الفلاحية بشكل أفضل. مشاركتكم تطوعية: يمكنكم رفض الإجابة عن أي سؤال أو التوقف في أي وقت، دون أي تأثير على الخدمات أو الدعم الذي تستفيدون منه. أجوبتكم سرية ولن تُستعمل إلا بشكل مجهول ولأغراض إحصائية (القانون 09-08). هل توافقون على المشاركة؟ »", "motifRefus": "علاش ما بغيتيش تشارك؟", "motifRefusP": "وضّح السبب", "active": "واش خدمتي الضيعة فالموسم الفلاحي 2025-2026؟", "derCamp": "آخر موسم خدمتي فيه الضيعة؟", "supTot": "شحال المساحة ديال الضيعة كاملة (اللي مخدومة واللي ما مخدوماش، حتى البور)؟", "B1": "شحال المساحة اللي كتخدم فيها؟", "A1": "واش نتا هو صاحب الضيعة؟", "A1b": "الاسم الكامل ديال صاحب الضيعة", "A1c": "الاسم الكامل ديالك", "A2": "صاحب الضيعة راجل ولا مرا؟", "A3": "شحال فعمر صاحب الضيعة؟", "A4": "شنو هو المستوى الدراسي ديال صاحب الضيعة؟", "A5": "واش الفلاحة هي الخدمة الأساسية ديالك؟", "A6": "شحال من واحد من العائلة كيخدم فالضيعة؟", "A7": "شنو نوع التيليفون اللي كتستعمل؟", "A8": "واش كتستعمل الواتساب؟", "A9": "واش كتقرا الميساجات (SMS) بوحدك؟", "A10": "فالدار، شكون اللي كيقرر عادة فـ…", "A11": "واش كاين شي واحد فالعائلة عندو إعاقة ولا مرض مزمن كيمنعو يخدم؟", "B2": "الأرض اللي كتخدم: واش ملك، كرا، شركة…؟", "B2p": "وضّح الوضعية الأخرى", "B3": "شحال المساحة اللي كتسقي؟", "B4": "منها شحال بالگوت أ گوت؟", "B5": "ومنها شحال بالرشاش ولا بالمساقي؟", "B6": "شحال المساحة اللي تحت السيرا؟", "B7": "فاش من عام ركبتي الگوت أ گوت؟", "B8": "واش خديتي دعم ديال الدولة (FDA) على الگوت أ گوت؟", "B9": "واش كتربي شي بهايم، ولا الدجاج، ولا النحل؟", "C1": "منين كتجيب الما ديال السقي فهاد الموسم؟", "C1p": "وضّح المصدر الآخر", "C2": "شنو هو المصدر الرئيسي؟", "C3": "بأشنو كتجبد الما؟ (ممكن كثر من وحدة)", "C3b": "شنو هي الطاقة الرئيسية اللي كتجبد بيها؟", "C4c": "واش كتعرف شحال ديال الما استهلكتي فهاد الموسم، بالكونطور ولا بالفاتورات؟", "C4": "شحال ديال الما استهلكتي فالموسم (م³)؟", "C5c": "واش كتعرف الصبيب ديال الموتور وشحال من ساعة كتجبد؟", "C5": "الصبيب × الساعات فالنهار × أيام السقي", "C6": "شحال كتقدّر الما اللي استهلكتي فالموسم؟", "C6b": "مؤشرات بديلة", "C7": "كيفاش كتعرف إمتى تسقي وشحال تسقي؟", "C7p": "وضّح الطريقة الأخرى", "C8": "واش كتدير السماد مع الما ديال السقي؟", "C9": "فهاد التلت مواسم اللخرين، واش لاحظتي…", "C10": "واش نتا راضي على الما ديال السقي اللي عندك؟", "C11": "واش عندك الأوزموز (جهاز تحلية الما ديال البير) فالضيعة؟", "C12": "شنو كدير بالما المالح اللي كيخرج من الأوزموز؟", "C12p": "وضّح شنو كدير بيه", "L14": "شحال من العلف اللي كتزرع كياكلوه البهايم ديالك (%)؟", "L15": "شنو كدير فالتوكال ديال البهايم؟", "L15p": "وضّح الطريقة الأخرى", "F1": "واش درتي تحليل ديال التربة فهاد التلت سنين اللخرين؟", "F2": "واش كتغطي الأرض (paillage) ولا كتزيد الغبار ولا الكومبوست؟", "F3": "واش درتي تحليل ديال الما ديال السقي فهاد التلت سنين اللخرين؟", "F5": "واش كتبدّل الزراعة فنفس البلاصة؟", "F6": "واش كتستعمل أصناف ولا پورت-گريف كيقاومو الملحة، السخونية ولا الأمراض؟", "F7": "واش زدتي شي معدات ولا أدوات جديدة هادي جوج سنين (سوند، ڤانات مبرمجة، تطبيق…)؟", "F9": "واش كتدير المكافحة المندمجة: الفخاخ، الحشرات النافعة، الدوا غير ملي كتوصل الإصابة للحد؟", "F10": "واش كتحترم الدوز والمدة قبل الجني اللي مكتوبين على الدوا؟", "F11": "واش عندك دفتر كتسجل فيه المصاريف والدوا؟", "F13": "البهايم – واش كتدير التلقيح الاصطناعي؟", "F14": "البهايم – واش كتلقح وكتدوي الطفيليات فوقت محدد؟", "F15": "البهايم – واش كتحافظ على النظافة فالحلاب وكتبرّد الحليب؟", "F16": "البهايم – واش كتستغل الغبار (كتخمّرو ولا كتفرقو فالأرض)؟", "F17": "البهايم – واش حسّنتي الشراب والكوري؟", "F18": "البهايم – واش عندك سجل ديال البهايم (الترقيم، الولادة، الدوا)؟", "G1": "فهاد 12 شهر اللخرة، واش جاتك شي نصيحة تقنية؟ منين؟", "G1p": "وضّح منين جاتك", "G2": "واش نتا راضي على النصائح ديال المستشار الفلاحي (ONCA / مركز الاستشارة الفلاحية)؟", "G3": "واش كتوصلك معلومات ولا تنبيهات (الجو، السقي، الأمراض)؟", "G4": "كيفاش كتوصلك؟", "G5": "آخر مرة جاك تنبيه، واش بدلتي السقي ولا درتي شي دوا؟", "G6": "فالمستقبل، كيفاش بغيتي توصلك التنبيهات؟", "G7": "شنو هما التلت مواضيع اللي بغيتي تتكوّن ولا تاخد فيهم نصائح، حسب الأهمية؟", "G7p": "وضّح الموضوع الآخر", "G8": "واش تشارك فالأنشطة ديال المشروع (أيام، تكوينات، مدارس فالحقل)؟", "H1": "واش نتا منخرط فـ…", "H1p": "وضّح التنظيم الآخر", "H2": "واش داخل فشي مشروع ديال التجميع (agrégation)؟", "H2b": "واش نتا مجمِّع ولا مجمَّع؟", "H3": "شنو هي السلسلة؟", "H3a": "شنو سمية المجمِّع؟", "H4": "واش عندك شي اتفاق ديال البيع مع شي مشترين (محطة التلفيف، مصدّر، معمل، سوبرمارشي)؟", "H4p": "شنو سمية المشتري؟", "I1": "فهاد التلت مواسم اللخرين، شنو هي الحوايج اللي نقصو ليك الإنتاج؟", "I1p": "وضّح شنو هو", "I1b": "شنو هي أخطر حاجة فيهم؟", "I1c": "فاش من موسم؟", "I1d": "شحال ضاع ليك من الإنتاج ديال الزراعة الرئيسية بسبابها (%)؟", "I2": "باش تواجه قلة الما ولا تقلبات الجو، شنو بدلتي؟", "I2p": "وضّح شنو بدلتي", "I3": "فهاد الخمس سنين اللخرين، واش بطلتي شي زراعة ولا كثر؟", "I3a": "شنو هما الزراعات اللي بطلتي؟", "I3ap": "وضّح الزراعات الأخرى اللي بطلتي", "I3b": "علاش؟", "I3bp": "وضّح السبب الآخر", "I4": "فهاد الخمس سنين اللخرين، واش دخلتي شي زراعة جديدة ولا كثر؟", "I4a": "شنو هما الزراعات الجديدة؟", "I4ap": "وضّح الزراعات الجديدة الأخرى", "I4b": "علاش؟", "I4bp": "وضّح السبب الآخر", "J1": "شحال النسبة ديال العيالات فالخدامة بالخلصة فالضيعة (الدايمين والموسميين)؟", "J2": "شحال كيشد الخدام الموسمي فالنهار عادة (درهم)؟", "J3": "شكون اللي كيدير الدوا؟", "J4": "شنو كيلبس باش يحمي راسو ملي كيدوي؟", "J5": "فين كتخبي الدوا؟", "J5p": "وضّح فين", "J6": "شنو كدير بالقراعي ديال الدوا الخاويين؟", "J6p": "وضّح شنو كدير بيهم", "J7": "شنو كدير بالبلاستيك القديم (السيرا، التغطية، تيوات الگوت أ گوت)؟", "J7p": "وضّح شنو كدير بيه", "J8": "واش كيخدمو فالضيعة شي دراري قل من 18 عام بالخلصة؟", "J9": "واش وقعت شي حادثة فالخدمة ديال الفلاحة فهاد 12 شهر اللخرة؟", "K0": "المصاريف الثابتة ديال الضيعة فموسم 2025-2026 (بالدرهم، 0 إلا ما كايناش)", "K0p": "وضّح المصاريف الأخرى", "K1": "فهاد التلت سنين اللخرين، واش خديتي…", "K1p": "وضّح الدعم الآخر", "A1d": "رقم البطاقة الوطنية ديال صاحب الضيعة", "A1e": "رقم البطاقة الوطنية ديالك", "K2": "واش توافق نعيطو ليك كل عام على هاد البحث؟", "K3": "رقم التيليفون ديال صاحب الضيعة", "K3r": "رقم التيليفون ديالك"};
+const AR_Q={"commune": "الجماعة", "douar": "الدوار", "consent": "« نقوم، لفائدة المكتب الوطني للاستشارة الفلاحية، ببحث حول الضيعات الفلاحية بالمنطقة من أجل ملاءمة الاستشارة الفلاحية بشكل أفضل. مشاركتكم تطوعية: يمكنكم رفض الإجابة عن أي سؤال أو التوقف في أي وقت، دون أي تأثير على الخدمات أو الدعم الذي تستفيدون منه. أجوبتكم سرية ولن تُستعمل إلا بشكل مجهول ولأغراض إحصائية (القانون 09-08). هل توافقون على المشاركة؟ »", "motifRefus": "علاش ما بغيتيش تشارك؟", "motifRefusP": "وضّح السبب", "active": "واش خدمتي الضيعة فالموسم الفلاحي 2025-2026؟", "derCamp": "آخر موسم خدمتي فيه الضيعة؟", "supTot": "شحال المساحة ديال الضيعة كاملة (اللي مخدومة واللي ما مخدوماش، حتى البور)؟", "B1": "شحال المساحة اللي كتخدم فيها؟", "A1": "واش نتا هو صاحب الضيعة؟", "A1b": "الاسم الكامل ديال صاحب الضيعة", "A1c": "الاسم الكامل ديالك", "A2": "صاحب الضيعة راجل ولا مرا؟", "A3": "شحال فعمر صاحب الضيعة؟", "A4": "شنو هو المستوى الدراسي ديال صاحب الضيعة؟", "A5": "واش الفلاحة هي الخدمة الأساسية ديالك؟", "A6": "شحال من واحد من العائلة كيخدم فالضيعة؟", "A7": "شنو نوع التيليفون اللي كتستعمل؟", "A8": "واش كتستعمل الواتساب؟", "A9": "واش كتقرا الميساجات (SMS) بوحدك؟", "A10": "فالدار، شكون اللي كيقرر عادة فـ…", "A11": "واش كاين شي واحد فالعائلة عندو إعاقة ولا مرض مزمن كيمنعو يخدم؟", "B2": "الأرض اللي كتخدم: واش ملك، كرا، شركة…؟", "B2p": "وضّح الوضعية الأخرى", "B2h1": "شحال من هكتار عندك بالملك؟", "B2h2": "شحال من هكتار عندك بالكرا؟", "B2h3": "شحال من هكتار عندك بالشركة؟", "B2h4": "شحال من هكتار عندك فالإرث (مشاع)؟", "B2h6": "شحال من هكتار عندك فأراضي الجموع؟", "B2h7": "شحال من هكتار عندك فالحبوس؟", "B2h5": "شحال من هكتار عندك فالوضعية الأخرى؟", "B3": "شحال المساحة اللي كتسقي؟", "B4": "منها شحال بالگوت أ گوت؟", "B5": "ومنها شحال بالرشاش ولا بالمساقي؟", "B6": "شحال المساحة اللي تحت السيرا؟", "B7": "فاش من عام ركبتي الگوت أ گوت؟", "B8": "واش خديتي دعم ديال الدولة (FDA) على الگوت أ گوت؟", "B9": "واش كتربي شي بهايم، ولا الدجاج، ولا النحل؟", "C1": "منين كتجيب الما ديال السقي فهاد الموسم؟", "C1p": "وضّح المصدر الآخر", "C2": "شنو هو المصدر الرئيسي؟", "C3": "بأشنو كتجبد الما؟ (ممكن كثر من وحدة)", "C3b": "شنو هي الطاقة الرئيسية اللي كتجبد بيها؟", "C4c": "واش كتعرف شحال ديال الما استهلكتي فهاد الموسم، بالكونطور ولا بالفاتورات؟", "C4s": "واش كتتبع ولا كتحسب شحال ديال الما استهلكتي فالضيعة فهاد العام؟", "C4": "شحال ديال الما استهلكتي فالموسم (م³)؟", "C5c": "واش كتعرف الصبيب ديال الموتور وشحال من ساعة كتجبد؟", "C5": "الصبيب × الساعات فالنهار × أيام السقي", "C6": "شحال كتقدّر الما اللي استهلكتي فالموسم؟", "C6b": "مؤشرات بديلة", "C7": "كيفاش كتعرف إمتى تسقي وشحال تسقي؟", "C7p": "وضّح الطريقة الأخرى", "C8": "واش كتدير السماد مع الما ديال السقي؟", "C9": "فهاد التلت مواسم اللخرين، واش لاحظتي…", "C10": "واش نتا راضي على الما ديال السقي اللي عندك؟", "C11": "واش عندك الأوزموز (جهاز تحلية الما ديال البير) فالضيعة؟", "C12": "شنو كدير بالما المالح اللي كيخرج من الأوزموز؟", "C12p": "وضّح شنو كدير بيه", "L14": "شحال من العلف اللي كتزرع كياكلوه البهايم ديالك (%)؟", "L15": "شنو كدير فالتوكال ديال البهايم؟", "L15p": "وضّح الطريقة الأخرى", "F1": "واش درتي تحليل ديال التربة فهاد التلت سنين اللخرين؟", "F2": "واش كتغطي الأرض (paillage) ولا كتزيد الغبار ولا الكومبوست؟", "F3": "واش درتي تحليل ديال الما ديال السقي فهاد التلت سنين اللخرين؟", "F5": "واش كتبدّل الزراعة فنفس البلاصة؟", "F6": "واش كتستعمل أصناف ولا پورت-گريف كيقاومو الملحة، السخونية ولا الأمراض؟", "F7": "واش زدتي شي معدات ولا أدوات جديدة هادي جوج سنين (سوند، ڤانات مبرمجة، تطبيق…)؟", "F9": "واش كتدير المكافحة المندمجة: الفخاخ، الحشرات النافعة، الدوا غير ملي كتوصل الإصابة للحد؟", "F10": "واش كتحترم الدوز والمدة قبل الجني اللي مكتوبين على الدوا؟", "F11": "واش عندك دفتر كتسجل فيه المصاريف والدوا؟", "F13": "البهايم – واش كتدير التلقيح الاصطناعي؟", "F14": "البهايم – واش كتلقح وكتدوي الطفيليات فوقت محدد؟", "F15": "البهايم – واش كتحافظ على النظافة فالحلاب وكتبرّد الحليب؟", "F16": "البهايم – واش كتستغل الغبار (كتخمّرو ولا كتفرقو فالأرض)؟", "F17": "البهايم – واش حسّنتي الشراب والكوري؟", "F18": "البهايم – واش عندك سجل ديال البهايم (الترقيم، الولادة، الدوا)؟", "G1": "فهاد 12 شهر اللخرة، واش جاتك شي نصيحة تقنية؟ منين؟", "G1p": "وضّح منين جاتك", "G2": "واش نتا راضي على النصائح ديال المستشار الفلاحي (ONCA / مركز الاستشارة الفلاحية)؟", "G3": "واش كتوصلك معلومات ولا تنبيهات (الجو، السقي، الأمراض)؟", "G4": "كيفاش كتوصلك؟", "G5": "آخر مرة جاك تنبيه، واش بدلتي السقي ولا درتي شي دوا؟", "G6": "فالمستقبل، كيفاش بغيتي توصلك التنبيهات؟", "G7": "شنو هما التلت مواضيع اللي بغيتي تتكوّن ولا تاخد فيهم نصائح، حسب الأهمية؟", "G7p": "وضّح الموضوع الآخر", "G8": "واش تشارك فالأنشطة ديال المشروع (أيام، تكوينات، مدارس فالحقل)؟", "H1": "واش نتا منخرط فـ…", "H1p": "وضّح التنظيم الآخر", "H2": "واش داخل فشي مشروع ديال التجميع (agrégation)؟", "H2b": "واش نتا مجمِّع ولا مجمَّع؟", "H3": "شنو هي السلسلة؟", "H3a": "شنو سمية المجمِّع؟", "H4": "واش عندك شي اتفاق ديال البيع مع شي مشترين (محطة التلفيف، مصدّر، معمل، سوبرمارشي)؟", "H4p": "شنو سمية المشتري؟", "I1": "فهاد التلت مواسم اللخرين، شنو هي الحوايج اللي نقصو ليك الإنتاج؟", "I1p": "وضّح شنو هو", "I1b": "شنو هي أخطر حاجة فيهم؟", "I1c": "فاش من موسم؟", "I1d": "شحال ضاع ليك من الإنتاج ديال الزراعة الرئيسية بسبابها (%)؟", "I2": "باش تواجه قلة الما ولا تقلبات الجو، شنو بدلتي؟", "I2p": "وضّح شنو بدلتي", "I3": "فهاد الخمس سنين اللخرين، واش بطلتي شي زراعة ولا كثر؟", "I3a": "شنو هما الزراعات اللي بطلتي؟", "I3ap": "وضّح الزراعات الأخرى اللي بطلتي", "I3b": "علاش؟", "I3bp": "وضّح السبب الآخر", "I4": "فهاد الخمس سنين اللخرين، واش دخلتي شي زراعة جديدة ولا كثر؟", "I4a": "شنو هما الزراعات الجديدة؟", "I4ap": "وضّح الزراعات الجديدة الأخرى", "I4b": "علاش؟", "I4bp": "وضّح السبب الآخر", "J1": "شحال النسبة ديال العيالات فالخدامة بالخلصة فالضيعة (الدايمين والموسميين)؟", "J2": "شحال كيشد الخدام الموسمي فالنهار عادة (درهم)؟", "J3": "شكون اللي كيدير الدوا؟", "J4": "شنو كيلبس باش يحمي راسو ملي كيدوي؟", "J5": "فين كتخبي الدوا؟", "J5p": "وضّح فين", "J6": "شنو كدير بالقراعي ديال الدوا الخاويين؟", "J6p": "وضّح شنو كدير بيهم", "J7": "شنو كدير بالبلاستيك القديم (السيرا، التغطية، تيوات الگوت أ گوت)؟", "J7p": "وضّح شنو كدير بيه", "J8": "واش كيخدمو فالضيعة شي دراري قل من 18 عام بالخلصة؟", "J9": "واش وقعت شي حادثة فالخدمة ديال الفلاحة فهاد 12 شهر اللخرة؟", "K0": "المصاريف الثابتة ديال الضيعة فموسم 2025-2026 (بالدرهم، 0 إلا ما كايناش)", "K0p": "وضّح المصاريف الأخرى", "K1": "فهاد التلت سنين اللخرين، واش خديتي…", "K1p": "وضّح الدعم الآخر", "A1d": "رقم البطاقة الوطنية ديال صاحب الضيعة", "A1e": "رقم البطاقة الوطنية ديالك", "K2": "واش توافق نعيطو ليك كل عام على هاد البحث؟", "K3": "رقم التيليفون ديال صاحب الضيعة", "K3r": "رقم التيليفون ديالك"};
 const AR_F={"A6.tot": "المجموع", "A6.fem": "منهم عيالات", "A6.jeu": "منهم شباب قل من 40 عام", "A10.cult": "اختيار الزراعات", "A10.intr": "شرا السلعة (الزريعة، السماد، الدوا…)", "A10.vente": "بيع المنتوج", "A10.form": "المشاركة فالتكوينات", "B5.asp": "الرشاش (هكتار)", "B5.grav": "المساقي (هكتار)", "C5.debit": "الصبيب (م³ فالساعة)", "C5.h": "شحال من ساعة فالنهار", "C5.j": "شحال من نهار ديال السقي فالموسم", "C6b.hs": "شحال من ساعة كتسقي فالسيمانة فوقت الذروة", "C6b.mois": "شحال من شهر كتسقي", "C6b.cv": "القوة ديال الموتور (شوفو)", "C10.qte": "فالكمية", "C10.qual": "فالجودة", "J2.hom": "الراجل", "J2.fem": "المرا", "K0.loyer": "كرا الأرض", "K0.assur": "التأمين الفلاحي", "K0.inter": "الفوائد ديال الكريديات", "K0.cotis": "الانخراطات: جمعية مستعملي الما، التعاونية، الجمعية", "K0.autre": "مصاريف أخرى"};
-const AR_L={"Culture": "شنو هي الزراعة؟", "Préciser la culture": "وضّح الزراعة", "Mode": "تحت السيرا ولا فالخلا؟", "Superficie (ha)": "شحال المساحة ديالها (هكتار)؟", "Nombre de cycles": "شحال من دورة درتي فالموسم؟", "Rendement en année normale (t / ha)": "شحال كتعطي فالعام العادي (طن فالهكتار)؟", "Production totale (t)": "شحال جبتي فالمجموع (طن)؟", "Quantité vendue (t)": "شحال بعتي (طن)؟", "Prix moyen de vente à la ferme (DH / t)": "بشحال بعتي الطن فالضيعة، فالمتوسط (درهم)؟", "Circuit principal": "فين بعتي كثر حاجة؟", "Préciser le circuit": "وضّح فين بعتي", "E1 Semences et plants : quantité par ha": "الزريعة والشتلة: شحال حطيتي فالهكتار", "E1 Unité": "الوحدة", "E1 Prix unitaire (DH / unité)": "بشحال الوحدة (درهم)", "E2 Engrais utilisés sur cette culture ?": "واش حطيتي السماد فهاد الزراعة؟", "E3a Maladies sur cette culture pendant la campagne ?": "واش جاتها شي مرض فهاد الموسم؟", "E3b Ravageurs sur cette culture pendant la campagne ?": "واش جاوها شي حشرات ولا آفات فهاد الموسم؟", "Type d'engrais": "نوع السماد", "Unité": "الوحدة", "Quantité par ha": "شحال فالهكتار", "Prix unitaire (DH / unité)": "بشحال الوحدة (درهم)", "Maladie (nom ou description)": "المرض", "Ravageur (nom ou description)": "الآفة", "Nom du traitement (produit)": "الدوا اللي درتي", "E4 Eau d'irrigation : volume total (m³ / ha)": "شحال ديال الما سقيتي بيه هاد الزراعة (م³ فالهكتار)؟", "E5 Énergie de pompage : électricité, gaz, gasoil (DH / ha)": "شحال خلصتي فالجبيد ديال الما: الضو، البوطة، الكازوال (درهم فالهكتار)؟", "E6 Mécanisation – travail du sol (DH / ha)": "الحرث وتوجاد الأرض بالماكينة (درهم فالهكتار)", "E7 Mécanisation – traitements (DH / ha)": "الدوا بالماكينة (درهم فالهكتار)", "E8 Transport (DH / ha)": "النقل (درهم فالهكتار)", "E9 Emballages : caisses, sacs (DH / ha)": "الصناديق والخناشي (درهم فالهكتار)", "E10 Autres intrants et fournitures : fumier, plastique, ficelle, tuteurs (DH / ha)": "حوايج أخرى: الغبار، البلاستيك، الخيط، القصب (درهم فالهكتار)", "E11 Main-d'œuvre salariée : journées par ha": "الخدامة بالخلصة: شحال من نهار خدمة فالهكتار؟", "E12 Coût d'une journée (DH / jour)": "بشحال النهار (درهم)؟", "E13 Main-d'œuvre familiale : journées par ha": "العائلة: شحال من نهار خدمة فالهكتار؟", "Préciser l'activité": "وضّح شنو كتربي", "L1 Nombre de vaches laitières": "شحال عندك دابا من بقرة حلوب؟", "L1 Nombre de bovins (veaux, taurillons, bœufs…)": "شحال عندك دابا من راس ديال البگر (عجول، عجول التسمين، تيران…)؟", "L1 Nombre d'ovins": "شحال عندك دابا من راس ديال الغنم؟", "L1 Nombre de caprins": "شحال عندك دابا من راس ديال المعز؟", "L1 Nombre de volailles": "شحال عندك دابا من دجاجة؟", "L1 Nombre de ruches": "شحال عندك دابا من خلية ديال النحل؟", "L1 Effectif (têtes)": "شحال عندك دابا من راس؟", "Préciser le produit": "وضّح المنتوج", "Préciser la catégorie": "وضّح الصنف", "Production totale": "شحال جبتي فالمجموع", "Quantité vendue totale": "شحال بعتي", "Nombre vendu": "شحال من راس بعتي", "Prix unitaire (DH / tête)": "بشحال الراس (درهم)", "L9 Aliments achetés : quantité (qx)": "العلف اللي شريتي: شحال من قنطار", "L9 Prix moyen (DH / qx)": "بشحال القنطار فالمتوسط", "L10 Frais vétérinaires et insémination (DH)": "البيطري والتلقيح الاصطناعي (درهم)", "L11 Traitements : déparasitage, désinfection (DH)": "دوا الطفيليات والتعقيم (درهم)", "L12 Main-d'œuvre salariée : quantité": "الخدامة بالخلصة: شحال", "L12 Unité": "بالنهار ولا بالشهر", "L12 Prix unitaire (DH / jour ou DH / mois)": "بشحال (درهم فالنهار ولا فالشهر)", "L13 Transhumance et autres charges (DH)": "الترحال ومصاريف أخرى (درهم)", "Description": "التفاصيل",
+const AR_L={"Culture": "شنو هي الزراعة؟", "Préciser la culture": "وضّح الزراعة", "Mode": "تحت السيرا ولا فالخلا؟", "Superficie (ha)": "شحال المساحة ديالها (هكتار)؟", "Nombre de cycles": "شحال من دورة درتي فالموسم؟", "Rendement en année normale, par cycle (t / ha)": "شحال كتعطي الدورة فالعام العادي (طن فالهكتار)؟", "Volume d'eau par ha et par cycle (m³)": "شحال ديال الما كتسقي بيه الهكتار فالدورة الواحدة (م³)؟", "Production par cycle (t)": "شحال جبتي فالدورة الواحدة (طن)؟", "Quantité vendue par cycle (t)": "شحال بعتي فالدورة الواحدة (طن)؟", "Prix moyen de vente à la ferme (DH / t)": "بشحال بعتي الطن فالضيعة، فالمتوسط (درهم)؟", "Circuit principal": "فين بعتي كثر حاجة؟", "Préciser le circuit": "وضّح فين بعتي", "E1 Semences et plants : quantité par ha": "الزريعة والشتلة: شحال حطيتي فالهكتار", "E1 Unité": "الوحدة", "E1 Prix unitaire (DH / unité)": "بشحال الوحدة (درهم)", "E2 Engrais utilisés sur cette culture ?": "واش حطيتي السماد فهاد الزراعة؟", "E3a Maladies sur cette culture pendant la campagne ?": "واش جاتها شي مرض فهاد الموسم؟", "E3b Ravageurs sur cette culture pendant la campagne ?": "واش جاوها شي حشرات ولا آفات فهاد الموسم؟", "Type d'engrais": "نوع السماد", "Unité": "الوحدة", "Quantité par ha": "شحال فالهكتار", "Prix unitaire (DH / unité)": "بشحال الوحدة (درهم)", "Maladie (nom ou description)": "المرض", "Ravageur (nom ou description)": "الآفة", "Nom du traitement (produit)": "الدوا اللي درتي", "E4 Eau d'irrigation : volume total (m³ / ha)": "شحال ديال الما سقيتي بيه هاد الزراعة (م³ فالهكتار)؟", "E5 Énergie de pompage : électricité, gaz, gasoil (DH / ha)": "شحال خلصتي فالجبيد ديال الما: الضو، البوطة، الكازوال (درهم فالهكتار)؟", "E6 Mécanisation – travail du sol (DH / ha)": "الحرث وتوجاد الأرض بالماكينة (درهم فالهكتار)", "E7 Mécanisation – traitements (DH / ha)": "الدوا بالماكينة (درهم فالهكتار)", "E8 Transport (DH / ha)": "النقل (درهم فالهكتار)", "E9 Emballages : caisses, sacs (DH / ha)": "الصناديق والخناشي (درهم فالهكتار)", "E10 Autres intrants et fournitures : fumier, plastique, ficelle, tuteurs (DH / ha)": "حوايج أخرى: الغبار، البلاستيك، الخيط، القصب (درهم فالهكتار)", "E11 Main-d'œuvre salariée : journées par ha": "الخدامة بالخلصة: شحال من نهار خدمة فالهكتار؟", "E12 Coût d'une journée (DH / jour)": "بشحال النهار (درهم)؟", "E13 Main-d'œuvre familiale : journées par ha": "العائلة: شحال من نهار خدمة فالهكتار؟", "Préciser l'activité": "وضّح شنو كتربي", "L1 Nombre de vaches laitières": "شحال عندك دابا من بقرة حلوب؟", "L1 Nombre de bovins (veaux, taurillons, bœufs…)": "شحال عندك دابا من راس ديال البگر (عجول، عجول التسمين، تيران…)؟", "L1 Nombre d'ovins": "شحال عندك دابا من راس ديال الغنم؟", "L1 Nombre de caprins": "شحال عندك دابا من راس ديال المعز؟", "L1 Nombre de volailles": "شحال عندك دابا من دجاجة؟", "L1 Nombre de ruches": "شحال عندك دابا من خلية ديال النحل؟", "L1 Effectif (têtes)": "شحال عندك دابا من راس؟", "Préciser le produit": "وضّح المنتوج", "Préciser la catégorie": "وضّح الصنف", "Production totale": "شحال جبتي فالمجموع", "Quantité vendue totale": "شحال بعتي", "Nombre vendu": "شحال من راس بعتي", "Prix unitaire (DH / tête)": "بشحال الراس (درهم)", "L9 Aliments achetés : quantité (qx)": "العلف اللي شريتي: شحال من قنطار", "L9 Prix moyen (DH / qx)": "بشحال القنطار فالمتوسط", "L10 Frais vétérinaires et insémination (DH)": "البيطري والتلقيح الاصطناعي (درهم)", "L11 Traitements : déparasitage, désinfection (DH)": "دوا الطفيليات والتعقيم (درهم)", "L12 Main-d'œuvre salariée : quantité": "الخدامة بالخلصة: شحال", "L12 Unité": "بالنهار ولا بالشهر", "L12 Prix unitaire (DH / jour ou DH / mois)": "بشحال (درهم فالنهار ولا فالشهر)", "L13 Transhumance et autres charges (DH)": "الترحال ومصاريف أخرى (درهم)", "Description": "التفاصيل",
  "L'exploitant connaît-il le détail des charges de cette culture ?": "واش كتعرف المصاريف ديال هاد الزراعة بالتفصيل؟",
- "Charges totales estimées de la culture (DH / ha)": "شحال كتقدّر المصاريف كاملة ديال هاد الزراعة فالهكتار (درهم)؟",
- "Coût de revient (DH / kg), si connu – facultatif": "شحال كيكلفك الكيلو من هاد الزراعة (درهم)؟ (إلا كتعرفو)",
+ "Charges totales estimées par ha et par cycle (DH)": "شحال كتقدّر المصاريف كاملة ديال هاد الزراعة فالهكتار فالدورة الواحدة (درهم)؟",
+ "Coût de revient (DH / kg produit)": "شحال كيكلفك الكيلو من هاد الزراعة (درهم)؟",
  "Main-d'œuvre (%)": "اليد العاملة (%)", "Engrais (fertilisation) (%)": "السماد (%)", "Traitements phytosanitaires (%)": "الدوا (%)",
  "Semences et plants (%)": "الزريعة والشتلة (%)", "Eau d'irrigation (%)": "ما السقي (%)", "Énergie de pompage (%)": "الطاقة ديال الجبيد (%)",
  "Mécanisation (%)": "الماكينة (%)", "Divers / autres charges (%)": "مصاريف أخرى (%)",
@@ -373,7 +381,7 @@ const arSpan=t=>t?`<span class="ar" dir="rtl" lang="ar">${esc(t)}</span>`:"";
 function arL(l){
  if(AR_L[l])return arSpan(AR_L[l]);
  let m;
- if((m=l.match(/^Volume – (.+) \(m³ \/ ha\)$/)))return arSpan(`شحال من الما من ${m[1]} (م³ فالهكتار)`);
+ if((m=l.match(/^Volume – (.+) \(m³ \/ ha \/ cycle\)$/)))return arSpan(`شحال من الما من ${m[1]} (م³ فالهكتار)`);
  if((m=l.match(/^Prix unitaire – (.+) \(DH \/ m³\)$/)))return arSpan(`بشحال المتر المكعب من ${m[1]} (درهم)`);
  if(/^E4 Prix de l'eau/.test(l))return arSpan("بشحال المتر المكعب ديال الما (درهم)؟");
  if(/^Prix unitaire \(DH \/ /.test(l))return arSpan("بشحال الوحدة (درهم)");
@@ -436,11 +444,11 @@ async function sync(){
 function logout(expired){S.user=null;LS.del("redi_user");S.mine=[];S.all=[];LS.del("redi_mine");if(expired)S.note="Votre code n'est plus accepté : reconnectez-vous.";S.view="home";render()}
 
 /* ============================ CALCULS ============================ */
-function volume(a){
- if((a.C4c==="1"||a.C4c==="2")&&num(a.C4)!=null)return{v:num(a.C4),src:a.C4c==="1"?"compteur":"factures"};
- const c5=a.C5||{};if(a.C5c==="1"&&num(c5.debit)!=null&&num(c5.h)!=null&&num(c5.j)!=null)return{v:num(c5.debit)*num(c5.h)*num(c5.j),src:"débit × heures × jours"};
- if(a.C6!=null&&a.C6!=="NSP"&&num(a.C6)!=null)return{v:num(a.C6),src:"estimation exploitant"};
- if(a.C6==="NSP")return{v:null,src:"repère de secours (C6b) à estimer"};
+// Volume d'eau de l'exploitation : somme des cultures (volume / ha / cycle × cycles × superficie) ; à défaut, volume déclaré en C4v
+function volume(a,cs){
+ cs=cs||[];
+ if(cs.length&&cs.every(c=>num(c.DW)!=null&&num(c.D3)!=null))return{v:cs.reduce((t,c)=>t+num(c.DW)*Math.max(1,num(c.D4)||1)*num(c.D3),0),src:"somme des cultures"};
+ if((a.C4c==="1"||a.C4c==="2")&&a.C4s==="1"&&num(a.C4)!=null)return{v:num(a.C4),src:a.C4c==="1"?"compteur (déclaré)":"factures (déclaré)"};
  return{v:null,src:""};
 }
 // Charges : quantité × prix unitaire (coût calculé)
@@ -451,7 +459,10 @@ const qp=(o,k)=>(num(o[k+"q"])||0)*(num(o[k+"p"])||0);
 // E4 : eau par source cochée en C1 (volume et prix de chaque source si plusieurs sources)
 const srcs=a=>((a&&a.C1)||[]).slice().sort();
 const srcName=(a,k)=>k==="5"&&a&&a.C1p?a.C1p:((findQ("C1").o.find(o=>o[0]===k)||[,k])[1]);
-const waterCost=(c,a)=>{const L=srcs(a);return L.length>=2?L.reduce((t,k)=>t+(num(c["E4v"+k])||0)*(num(c["E4p"+k])||0),0):qp(c,"E4")};
+const waterCost=(c,a)=>{const L=srcs(a);return L.length>=2?L.reduce((t,k)=>t+(num(c["E4v"+k])||0)*(num(c["E4p"+k])||0),0):(num(c.DW)||0)*(num(c.E4p)||0)};
+// Charges retenues par ha et par cycle en mode « total » : charges totales si saisies, sinon coût de revient × production par ha
+const totCharges=c=>{if(num(c.ET)!=null&&c.ET!=="")return{v:num(c.ET),src:"charges totales"};
+ if(num(c.ECk)!=null&&num(c.D5)>0&&num(c.D3)>0)return{v:num(c.ECk)*num(c.D5)*1000/num(c.D3),src:"coût de revient × production"};return{v:null,src:""}};
 // Charges en « total + répartition » quand l'exploitant ne connaît pas le détail (Em / Lm = 2)
 const MAITRISE=[["1","Oui, en détail"],["2","Non, seulement le total"]];
 const C_PCT=[["mo","Main-d'œuvre"],["eng","Engrais (fertilisation)"],["phy","Traitements phytosanitaires"],["sem","Semences et plants"],["eau","Eau d'irrigation"],["ene","Énergie de pompage"],["mec","Mécanisation"],["div","Divers / autres charges"]];
@@ -459,15 +470,18 @@ const L_PCT=[["ali","Aliments"],["vet","Vétérinaire et insémination"],["trt",
 const pctSum=(o,L,pre)=>L.reduce((t,[k])=>t+(num(o[pre+k])||0),0);
 // Fiche technico-économique d'une culture (par ha puis pour la superficie)
 function cultCalc(c,a){
- const s=num(c.D3),q=num(c.D5),p=num(c.D7);
- if(c.Em==="2"){const T=num(c.ET)||0,moHa=T*(num(c.EPmo)||0)/100,ciHa=T-moHa,pbHa=q!=null&&p!=null&&s?q*p/s:null;
-  return{rdt:q!=null&&s?q/s:null,pbHa,ciHa,moHa,vaHa:pbHa!=null?pbHa-ciHa:null,mbHa:pbHa!=null?pbHa-T:null,jHa:null,
-   pb:pbHa!=null?pbHa*s:null,va:pbHa!=null?(pbHa-ciHa)*s:null,mo:s?moHa*s:0}}
- const ciHa=E_QP.reduce((t,k)=>t+qp(c,k),0)+waterCost(c,a)+engCost(c)+phyCost(c,"E3m")+phyCost(c,"E3r")+E_DH.reduce((t,k)=>t+(num(c[k])||0),0),moHa=(num(c.E11)||0)*(num(c.E12)||0);
- const pbHa=q!=null&&p!=null&&s?q*p/s:null;
- return{rdt:q!=null&&s?q/s:null,pbHa,ciHa,moHa,vaHa:pbHa!=null?pbHa-ciHa:null,mbHa:pbHa!=null?pbHa-ciHa-moHa:null,jHa:(num(c.E11)||0)+(num(c.E13)||0),
-  pb:pbHa!=null?pbHa*s:null,va:pbHa!=null?(pbHa-ciHa)*s:null,mo:s?moHa*s:0};
+ // Toutes les saisies sont PAR CYCLE (et par ha) ; la campagne = × nombre de cycles (D4)
+ const s=num(c.D3),q=num(c.D5),p=num(c.D7),n=Math.max(1,num(c.D4)||1);
+ const pbHa=q!=null&&p!=null&&s?q*p/s:null,rdt=q!=null&&s?q/s:null;
+ let ciHa,moHa,jHa;
+ if(c.Em==="2"){const T=totCharges(c).v||0;moHa=T*(num(c.EPmo)||0)/100;ciHa=T-moHa;jHa=null}
+ else{ciHa=E_QP.reduce((t,k)=>t+qp(c,k),0)+waterCost(c,a)+engCost(c)+phyCost(c,"E3m")+phyCost(c,"E3r")+E_DH.reduce((t,k)=>t+(num(c[k])||0),0);moHa=(num(c.E11)||0)*(num(c.E12)||0);jHa=(num(c.E11)||0)+(num(c.E13)||0)}
+ const vaHa=pbHa!=null?pbHa-ciHa:null,mbHa=pbHa!=null?pbHa-ciHa-moHa:null;
+ return{n,rdt,pbHa,ciHa,moHa,chHa:ciHa+moHa,vaHa,mbHa,jHa,
+  pb:pbHa!=null?pbHa*s*n:null,va:vaHa!=null?vaHa*s*n:null,mo:s?moHa*s*n:0,
+  volHa:num(c.DW)!=null?num(c.DW)*n:null,vol:num(c.DW)!=null&&s?num(c.DW)*n*s:null};
 }
+
 // Fiche technico-économique d'une activité d'élevage (montants de la campagne)
 function elvCalc(e){
  const vp=Object.values(e.P||{}).reduce((t,x)=>t+(num(x.v)>0?(num(x.v)||0)*(num(x.p)||0):0),0),va=Object.values(e.A||{}).reduce((t,x)=>t+(num(x.n)||0)*(num(x.p)||0),0),ventes=vp+va;
@@ -480,7 +494,7 @@ function derive(f){
  let pb=0,va=0,mo=0,ok=true;
  cs.forEach(c=>{const k=cultCalc(c,a);if(k.va==null)ok=false;else{pb+=k.pb;va+=k.va;mo+=k.mo}});
  let vaE=0,moE=0;Object.keys(el).forEach(k=>{const x=elvCalc(el[k]);vaE+=x.va;moE+=x.mo});
- const vol=volume(a),vaT=ok?va+vaE:null;
+ const vol=volume(a,cs),vaT=ok?va+vaE:null;
  const b1=num(a.B1),b6=num(a.B6);
  const mode=b1&&b6!=null?(b6/b1>0.5?"sous serre":"plein champ"):"—";
  const k0=a.K0||{},cf=["loyer","assur","inter","cotis","autre"].reduce((t,k)=>t+(num(k0[k])||0),0);
@@ -507,20 +521,27 @@ function flatten(s){
   else if(q.t==="one")r[q.id]=cod(x);
   else r[q.id]=x??""}));
  r.nb_cultures=(s.cult||[]).length;r.activites_elevage=Object.keys(s.elv||{}).join(" ");
- Object.assign(r,{calc_volume_m3:d.vol,calc_source_volume:d.volSrc,calc_valeur_production_cultures:d.valProd,calc_valeur_ajoutee:d.va,calc_marge_brute:d.marge,calc_productivite_eau_DH_m3:d.prodEau,calc_conso_m3_ha:d.consoHa,calc_charges_fixes_DH:d.chargesFixes,calc_revenu_agricole_net_DH:d.revenuNet,calc_taux_intensification_pct:d.intens,calc_mode_production:d.mode,calc_part_non_exploitee:d.nonExpl,F4:cod(d.F4),F8:cod(d.F8),F12:cod(d.F12)});
+ Object.assign(r,{calc_volume_m3:d.vol,calc_source_volume:d.volSrc,calc_volume_declare_C4_m3:(s.a.C4s==="1"?num(s.a.C4):null),calc_valeur_production_cultures:d.valProd,calc_valeur_ajoutee:d.va,calc_marge_brute:d.marge,calc_productivite_eau_DH_m3:d.prodEau,calc_conso_m3_ha:d.consoHa,calc_charges_fixes_DH:d.chargesFixes,calc_revenu_agricole_net_DH:d.revenuNet,calc_taux_intensification_pct:d.intens,calc_mode_production:d.mode,calc_part_non_exploitee:d.nonExpl,F4:cod(d.F4),F8:cod(d.F8),F12:cod(d.F12)});
  const base=i=>({id_questionnaire:s.id,id_exploitation:s.a.idExpl,strate:cod(s.a.strate),classe:cod(classeOf(s.a.B1)),rang:i+1});
  const cult=(s.cult||[]).map((c,i)=>{const k=cultCalc(c,s.a),row=base(i);
   CULT_FIELDS.forEach(([f,,t])=>row[f]=(/^E/.test(f)&&c.Em!=="1")?null:t==="dec"||t==="int"?num(c[f]):t==="one"?(/^E\d+u$/.test(f)?(c[f]||""):cod(c[f])):(c[f]||""));
-  row.Em_mode_charges=cod(c.Em);row.ET_charges_totales_DH_ha=c.Em==="2"?num(c.ET):null;row.ECk_cout_revient_DH_kg=c.Em==="2"?num(c.ECk):null;
-  C_PCT.forEach(([z])=>{row["EP"+z+"_pct"]=c.Em==="2"?num(c["EP"+z]):null;row["calc_EP"+z+"_DH_ha"]=c.Em==="2"&&num(c.ET)!=null&&num(c["EP"+z])!=null?num(c.ET)*num(c["EP"+z])/100:null});
+  const tc=c.Em==="2"?totCharges(c):{v:null,src:""};
+  row.Em_mode_charges=cod(c.Em);row.ET_charges_totales_DH_ha_cycle=c.Em==="2"?num(c.ET):null;row.ECk_cout_revient_DH_kg=c.Em==="2"?num(c.ECk):null;
+  row.calc_charges_retenues_DH_ha_cycle=tc.v;row.calc_source_charges=tc.src;
+  C_PCT.forEach(([z])=>{row["EP"+z+"_pct"]=c.Em==="2"?num(c["EP"+z]):null;row["calc_EP"+z+"_DH_ha_cycle"]=c.Em==="2"&&tc.v!=null&&num(c["EP"+z])!=null?tc.v*num(c["EP"+z])/100:null});
   E_QP.forEach(x=>row[`calc_${x}_DH_ha`]=c.Em==="1"&&num(c[x+"q"])!=null?qp(c,x):null);
   ["1","2","3","4","5"].forEach(k=>{const on=c.Em==="1"&&srcs(s.a).length>=2&&srcs(s.a).includes(k);row["E4v"+k]=on?num(c["E4v"+k]):null;row["E4p"+k]=on?num(c["E4p"+k]):null});
   const dt=c.Em==="1";
   row.calc_E4_DH_ha=dt&&num(c.E4q)!=null?waterCost(c,s.a):null;
   row.calc_E2_DH_ha=dt&&c.E2?engCost(c):null;row.calc_E3a_maladies_DH_ha=dt&&c.E3m?phyCost(c,"E3m"):null;row.calc_E3b_ravageurs_DH_ha=dt&&c.E3r?phyCost(c,"E3r"):null;
   row.nb_engrais=dt&&c.E2==="1"?(c.E2l||[]).length:0;row.nb_maladies=dt&&c.E3m==="1"?(c.E3ml||[]).length:0;row.nb_ravageurs=dt&&c.E3r==="1"?(c.E3rl||[]).length:0;
-  row.calc_charges_totales_DH_ha=k.ciHa+k.moHa;
-  Object.assign(row,{calc_rendement_t_ha:k.rdt,calc_produit_brut_DH_ha:k.pbHa,calc_conso_intermediaires_DH_ha:k.ciHa,calc_mo_salariee_DH_ha:k.moHa,calc_valeur_ajoutee_DH_ha:k.vaHa,calc_marge_brute_DH_ha:k.mbHa,calc_journees_ha:k.jHa});
+  row.calc_charges_totales_DH_ha_cycle=k.chHa;
+  const C=v=>v==null?null:v*k.n;
+  Object.assign(row,{calc_nb_cycles:k.n,
+   calc_rendement_t_ha_cycle:k.rdt,calc_produit_brut_DH_ha_cycle:k.pbHa,calc_conso_intermediaires_DH_ha_cycle:k.ciHa,calc_mo_salariee_DH_ha_cycle:k.moHa,calc_valeur_ajoutee_DH_ha_cycle:k.vaHa,calc_marge_brute_DH_ha_cycle:k.mbHa,calc_journees_ha_cycle:k.jHa,
+   calc_production_t_campagne:C(num(c.D5)),calc_vendu_t_campagne:C(num(c.D6)),
+   calc_rendement_t_ha_campagne:C(k.rdt),calc_produit_brut_DH_ha_campagne:C(k.pbHa),calc_charges_totales_DH_ha_campagne:C(k.chHa),calc_conso_intermediaires_DH_ha_campagne:C(k.ciHa),calc_mo_salariee_DH_ha_campagne:C(k.moHa),calc_valeur_ajoutee_DH_ha_campagne:C(k.vaHa),calc_marge_brute_DH_ha_campagne:C(k.mbHa),
+   calc_volume_eau_m3_ha_campagne:k.volHa,calc_volume_eau_m3_culture:k.vol});
   return row});
  const elv=Object.keys(s.elv||{}).map((k,i)=>{const e=s.elv[k],x=elvCalc(e),row=base(i);row.activite=k;row.activite_precision=e.Lp||"";
   ELV_FIELDS.forEach(([f,,t])=>row[f]=(f!=="L1"&&e.Lm!=="1")?null:t==="dec"||t==="int"?num(e[f]):(e[f]||""));
@@ -554,9 +575,12 @@ function dictRows(){
  ACTIVITES.forEach(([c,l])=>dict.push({question:"L0",variable:"activite",libelle_question:"Activité d'élevage",code:c,libelle:l}));
  ["1","2","3","4","5"].forEach(k=>{dict.push({question:"E4",variable:"E4v"+k,libelle_question:"Volume d'eau de la source C1="+k+" (m³ / ha), si plusieurs sources",code:"",libelle:""});dict.push({question:"E4",variable:"E4p"+k,libelle_question:"Prix unitaire de la source C1="+k+" (DH / m³), si plusieurs sources",code:"",libelle:""})});
  MAITRISE.forEach(([c,l])=>{dict.push({question:"E",variable:"Em_mode_charges",libelle_question:"L'exploitant connaît-il le détail des charges de cette culture ?",code:c,libelle:l});dict.push({question:"L",variable:"Lm_mode_charges",libelle_question:"L'éleveur connaît-il le détail des charges de cette activité ?",code:c,libelle:l})});
- dict.push({question:"E",variable:"ET_charges_totales_DH_ha",libelle_question:"Charges totales estimées de la culture (DH / ha), si Em = 2",code:"",libelle:""});
- dict.push({question:"E",variable:"ECk_cout_revient_DH_kg",libelle_question:"Coût de revient (DH / kg), facultatif, si Em = 2",code:"",libelle:""});
- C_PCT.forEach(([z,l])=>dict.push({question:"E",variable:"EP"+z+"_pct",libelle_question:"Part des charges totales : "+l+" (%), si Em = 2 ; montant dans calc_EP"+z+"_DH_ha",code:"",libelle:""}));
+ dict.push({question:"E",variable:"ET_charges_totales_DH_ha_cycle",libelle_question:"Charges totales estimées par ha et par cycle (DH), si Em = 2 (ou coût de revient)",code:"",libelle:""});
+ dict.push({question:"E",variable:"calc_charges_retenues_DH_ha_cycle",libelle_question:"Charges retenues par ha et par cycle : charges totales si saisies, sinon coût de revient × production / ha (calc_source_charges)",code:"",libelle:""});
+ dict.push({question:"D",variable:"DW",libelle_question:"Volume d'eau par ha et par cycle (m³) ; campagne = × nombre de cycles (calc_volume_eau_m3_ha_campagne)",code:"",libelle:""});
+ dict.push({question:"D–E",variable:"…_cycle / …_campagne",libelle_question:"Toutes les saisies D–E sont par cycle ; colonnes _campagne = valeur par cycle × nombre de cycles (D4)",code:"",libelle:""});
+ dict.push({question:"E",variable:"ECk_cout_revient_DH_kg",libelle_question:"Coût de revient (DH / kg produit), si Em = 2 (au moins ET ou ECk)",code:"",libelle:""});
+ C_PCT.forEach(([z,l])=>dict.push({question:"E",variable:"EP"+z+"_pct",libelle_question:"Part des charges totales : "+l+" (%), si Em = 2 ; montant par cycle dans calc_EP"+z+"_DH_ha_cycle",code:"",libelle:""}));
  dict.push({question:"L",variable:"LT_charges_totales_DH",libelle_question:"Charges totales estimées de l'activité (DH), si Lm = 2",code:"",libelle:""});
  L_PCT.forEach(([z,l])=>dict.push({question:"L",variable:"LP"+z+"_pct",libelle_question:"Part des charges totales : "+l+" (%), si Lm = 2 ; montant dans calc_LP"+z+"_DH",code:"",libelle:""}));
  dict.push({question:"G7",variable:"G7_1_description … G7_3_description",libelle_question:"Description du sujet prioritaire (détails propres à l'exploitant)",code:"",libelle:""});
@@ -621,18 +645,20 @@ function checkCultures(f){
  cs.forEach((c,i)=>{CULT_FIELDS.forEach(([k,l,t,o1,o2])=>{
    if(k==="D1p"&&!D1_AUTRE.includes(c.D1))return;
    if(k==="D8p"&&c.D8!=="7")return;
-   if(k==="E4p"&&srcs(f.a).length>=2)return;
+   if(k==="E4p"&&(srcs(f.a).length>=2||!(num(c.DW)>0)))return;
    if(/^E/.test(k)&&c.Em!=="1")return;
-   if(/^E\d+[up]$/.test(k)&&!(num(c[k.slice(0,-1)+"q"])>0))return;
+   if(/^E\d+[up]$/.test(k)&&k!=="E4p"&&!(num(c[k.slice(0,-1)+"q"])>0))return;
    const m=fieldErr(t,c[k],o1,o2);if(m)e[i+"."+k]=m});
   if(num(c.D6)>num(c.D5))e[i+".D6"]="Dépasse la production";
   if(emptyVal(c.Em))e[i+".Em"]="Obligatoire";
-  if(c.Em==="2"){const m=fieldErr("dec",c.ET,1,1e8);if(m)e[i+".ET"]=m;
-   if(!emptyVal(c.ECk)){const m2=fieldErr("dec",c.ECk,0,1e4);if(m2)e[i+".ECk"]=m2}
+  if(c.Em==="2"){const hET=!emptyVal(c.ET),hCk=!emptyVal(c.ECk);
+   if(!hET&&!hCk)e[i+".ET"]="Remplir les charges totales ou le coût de revient (au moins l'un des deux).";
+   if(hET){const m=fieldErr("dec",c.ET,1,1e8);if(m)e[i+".ET"]=m}
+   if(hCk){const m2=fieldErr("dec",c.ECk,0.01,1e4);if(m2)e[i+".ECk"]=m2;else if(!hET&&!(num(c.D5)>0&&num(c.D3)>0))e[i+".ET"]="Sans production, le coût de revient ne suffit pas : saisir les charges totales."}
    C_PCT.forEach(([k])=>{const m3=fieldErr("dec",c["EP"+k],0,100);if(m3)e[i+".EP"+k]=m3});
    const t=pctSum(c,C_PCT,"EP");if(!Object.keys(e).some(x=>x.startsWith(i+".EP"))&&Math.abs(t-100)>1)e[i+".EPdiv"]=`Le total des pourcentages doit faire 100 % (actuellement ${fmt(t,1)} %)`}
-  const L4=c.Em==="1"?srcs(f.a):[];if(L4.length>=2&&num(c.E4q)>0){let sv=0;L4.forEach(k=>{["E4v","E4p"].forEach(z=>{const m=fieldErr("dec",c[z+k],0,z==="E4v"?1e6:100);if(m)e[i+"."+z+k]=m});sv+=num(c["E4v"+k])||0});
-   if(Math.abs(sv-num(c.E4q))>0.05*num(c.E4q))e[i+".E4q"]=`La somme des volumes par source (${fmt(sv)}) doit être égale au volume total`}
+  const L4=c.Em==="1"?srcs(f.a):[];if(L4.length>=2&&num(c.DW)>0){let sv=0;L4.forEach(k=>{["E4v","E4p"].forEach(z=>{const m=fieldErr("dec",c[z+k],0,z==="E4v"?1e6:100);if(m)e[i+"."+z+k]=m});sv+=num(c["E4v"+k])||0});
+   if(!e[i+".E4v"+L4[0]]&&Math.abs(sv-num(c.DW))>0.05*num(c.DW))e[i+".E4v"+L4[0]]=`La somme des volumes par source (${fmt(sv)} m³) doit être égale au volume par ha et par cycle (${fmt(num(c.DW))} m³)`}
   const it=(x,k,pre)=>{["u","q","p"].forEach(z=>{const m=fieldErr(z==="u"?"one":"dec",x[z],0,z==="q"?1e7:1e6);if(m)e[pre+z]=m});if(z0(x.q))e[pre+"q"]="Quantité > 0"};
   if(c.Em==="1"&&c.E2==="1"){const L=c.E2l||[];if(!L.length)e[i+".E2l"]="Ajouter au moins un engrais (ou répondre Non).";
    L.forEach((x,k)=>{const pre=`${i}.E2l.${k}.`;if(emptyVal(x.t))e[pre+"t"]="Obligatoire";it(x,k,pre)})}
@@ -724,29 +750,33 @@ function fld(id,l,t,o,v,err,data){
 function renderCultures(f){
  const n=f.nCult;let h=`<div class="q"><div class="qt"><span class="code">D0</span>Nombre de cultures (toutes les cultures de l'exploitation, dans l'ordre décroissant de superficie)${arSpan("شحال من زراعة عندك فالضيعة؟ (كاملين، من الكبيرة للصغيرة فالمساحة)")}</div><div class="choices">`;
  [0,1,2,3,4,5,6,7,8,9,10,11,12].forEach(k=>h+=`<label class="chip${n===k?" on":""}"><input type="radio" name="nCult" value="${k}" ${n===k?"checked":""} data-ncult="1">${k}</label>`);
- h+=`</div>${S.errors._n?`<div class="err-msg">${esc(S.errors._n)}</div>`:""}<div class="hint">Quantités en tonnes. Charges par hectare : si l'exploitant connaît le détail, E1 et E4 en quantité et prix, engrais et traitements un par un, autres postes en DH/ha (0 si le poste n'existe pas) ; sinon, charges totales estimées par ha puis leur répartition en %.</div><datalist id="dl-eng">${ENGRAIS_SUG.map(x=>`<option value="${esc(x)}">`).join("")}</datalist></div>`;
+ h+=`</div>${S.errors._n?`<div class="err-msg">${esc(S.errors._n)}</div>`:""}<div class="hint"><b>Tout se saisit pour UN cycle</b> (production, ventes, rendement, eau, charges), à l'hectare pour l'eau et les charges ; l'outil multiplie par le nombre de cycles. Si les cycles diffèrent, saisir le cycle moyen. Cultures pérennes et fourrages à coupes multiples : 1 cycle = l'année. Quantités en tonnes.</div><datalist id="dl-eng">${ENGRAIS_SUG.map(x=>`<option value="${esc(x)}">`).join("")}</datalist></div>`;
  (f.cult||[]).forEach((c,i)=>{
   const D=CULT_FIELDS.filter(x=>x[0][0]==="D").filter(x=>!(x[0]==="D1p"&&!D1_AUTRE.includes(c.D1))&&!(x[0]==="D8p"&&c.D8!=="7"));
   const E=CULT_FIELDS.filter(x=>x[0][0]==="E");
   const k=cultCalc(c,f.a);
   h+=`<div class="card"><h3><span class="code">Culture ${i+1}</span>${esc((CULTURES.find(x=>x[0]===c.D1)||[,""])[1]||"à choisir")}</h3>
    <div class="eyebrow" style="margin-top:10px">Production et vente (D)${arSpan("الإنتاج والبيع")}</div><div class="inline">${D.map(([fk,l,t,o])=>fld(`c${i}-${fk}`,l,t,o,c[fk],S.errors[i+"."+fk],`data-c="${i}" data-f="${fk}"`)).join("")}</div>
-   ${k.rdt!=null?`<div class="calc" style="margin-top:8px">Rendement : ${fmt(k.rdt,1)} t/ha${k.pbHa!=null?` · produit brut : ${fmt(k.pbHa)} DH/ha`:""}</div>`:""}
-   <div class="eyebrow" style="margin-top:12px">Charges par hectare (E)${arSpan("التكاليف في الهكتار")}</div>
+   ${k.n>=2?`<div class="hint" style="margin-top:6px">${k.n} cycles : saisir production, ventes, eau et charges pour UN cycle (l'outil multiplie par ${k.n}).</div>`:""}
+   ${k.rdt!=null?`<div class="calc" style="margin-top:8px">Par cycle : rendement ${fmt(k.rdt,1)} t/ha${k.pbHa!=null?` · produit brut ${fmt(k.pbHa)} DH/ha`:""}${k.n>=2&&k.pbHa!=null?` — campagne (× ${k.n}) : ${fmt(k.rdt*k.n,1)} t/ha · ${fmt(k.pbHa*k.n)} DH/ha`:""}</div>`:""}
+   <div class="eyebrow" style="margin-top:12px">Charges par hectare et par cycle (E)${arSpan("التكاليف في الهكتار في الدورة")}</div>
    <div class="inline" style="margin-top:8px">${fld(`c${i}-Em`,"L'exploitant connaît-il le détail des charges de cette culture ?","one",MAITRISE,c.Em,S.errors[i+".Em"],`data-c="${i}" data-f="Em"`)}</div>
    ${c.Em==="1"?`${qpRows(E.filter(z=>/^E1[qup]$/.test(z[0])),c,`c${i}`,i+".",`data-c="${i}"`,"DH/ha")}
    ${engHtml(c,i)}${phyHtml(c,i,"E3m")}${phyHtml(c,i,"E3r")}
    ${e4Html(c,i,f.a)}${qpRows(E.filter(z=>/^E(5|6|7|8|9|1[0-3])/.test(z[0])),c,`c${i}`,i+".",`data-c="${i}"`,"DH/ha")}`:c.Em==="2"?pctHtml(c,i,k):""}
-   ${k.pbHa!=null?`<div class="calc" style="margin-top:8px">Charges : ${fmt(k.ciHa+k.moHa)} DH/ha · marge brute : ${fmt(k.mbHa)} DH/ha</div>`:""}</div>`;
+   ${k.pbHa!=null&&c.Em?`<div class="calc" style="margin-top:8px">Par cycle : charges ${fmt(k.chHa)} DH/ha · marge brute ${fmt(k.mbHa)} DH/ha${k.n>=2?` — campagne (× ${k.n}) : charges ${fmt(k.chHa*k.n)} DH/ha · marge brute ${fmt(k.mbHa*k.n)} DH/ha`:""}</div>`:""}</div>`;
  });
  if(S.errors._sup)h+=`<div class="banner bad">${esc(S.errors._sup)}</div>`;
  return h;
 }
 // Charges estimées en total, puis réparties en % (Em = 2)
 function pctHtml(c,i,k){
- const d=z=>`data-c="${i}" data-f="${z}"`,er=z=>S.errors[i+"."+z],T=num(c.ET),t=pctSum(c,C_PCT,"EP");
- let h=`<div class="inline" style="margin-top:8px">${fld(`c${i}-ET`,"Charges totales estimées de la culture (DH / ha)","dec",null,c.ET,er("ET"),d("ET"))}${fld(`c${i}-ECk`,"Coût de revient (DH / kg), si connu – facultatif","dec",null,c.ECk,er("ECk"),d("ECk"))}</div>`;
- if(num(c.ECk)>0&&k.rdt!=null)h+=`<div class="calc" style="margin-top:4px">Repère : coût de revient × rendement = ${fmt(num(c.ECk)*k.rdt*1000)} DH/ha</div>`;
+ const d=z=>`data-c="${i}" data-f="${z}"`,er=z=>S.errors[i+"."+z],T=totCharges(c).v,t=pctSum(c,C_PCT,"EP");
+ let h=`<div class="inline" style="margin-top:8px">${fld(`c${i}-ET`,"Charges totales estimées par ha et par cycle (DH)","dec",null,c.ET,er("ET"),d("ET"))}${fld(`c${i}-ECk`,"Coût de revient (DH / kg produit)","dec",null,c.ECk,er("ECk"),d("ECk"))}</div>
+ <div class="hint">Remplir au moins l'un des deux. Si les deux sont remplis, les charges totales sont retenues.</div>`;
+ const tc=totCharges(c);
+ if(tc.v!=null)h+=`<div class="calc" style="margin-top:4px">Charges retenues : ${fmt(tc.v)} DH/ha par cycle (${tc.src})</div>`;
+ if(num(c.ET)>0&&num(c.ECk)>0&&k.rdt!=null){const r=num(c.ECk)*k.rdt*1000,ec=Math.abs(r-num(c.ET))/num(c.ET);if(ec>0.3)h+=`<div class="banner warn" style="margin-top:6px">Écart de ${fmt(ec*100)} % entre les charges totales (${fmt(num(c.ET))} DH/ha) et coût de revient × rendement (${fmt(r)} DH/ha). Vérifier avec l'exploitant ; les charges totales sont retenues.</div>`}
  h+=`<div class="eyebrow" style="margin-top:10px">Répartition des charges totales (%)${arSpan("توزيع المصاريف (%)")}</div><div class="inline">${C_PCT.map(([z,l])=>fld(`c${i}-EP${z}`,l+" (%)","dec",null,c["EP"+z],er("EP"+z),d("EP"+z))).join("")}</div>`;
  h+=`<div class="calc" style="margin-top:4px">Total : ${fmt(t,1)} %${Math.abs(t-100)>1?" – doit faire 100 %":" ✓"}${T>0?" · "+C_PCT.filter(([z])=>num(c["EP"+z])>0).map(([z,l])=>`${l.split(" ")[0]} ${fmt(T*num(c["EP"+z])/100)}`).join(" · ")+" DH/ha":""}</div>`;
  return h;
@@ -754,10 +784,10 @@ function pctHtml(c,i,k){
 // E4 : volume total puis, si plusieurs sources en C1, volume et prix de chaque source
 function e4Html(c,i,a){
  const L=srcs(a),d=k=>`data-c="${i}" data-f="${k}"`,er=k=>S.errors[i+"."+k];
- let h=`<div class="inline" style="margin-top:8px">${fld(`c${i}-E4q`,"E4 Eau d'irrigation : volume total (m³ / ha)","dec",null,c.E4q,er("E4q"),d("E4q"))}`;
- if(L.length>=2){h+=`</div>`;L.forEach(k=>{const n=srcName(a,k);h+=`<div class="inline" style="margin-top:6px">${fld(`c${i}-E4v${k}`,`Volume – ${n} (m³ / ha)`,"dec",null,c["E4v"+k],er("E4v"+k),d("E4v"+k))}${fld(`c${i}-E4p${k}`,`Prix unitaire – ${n} (DH / m³)`,"dec",null,c["E4p"+k],er("E4p"+k),d("E4p"+k))}</div>`})}
+ let h=`<div class="calc" style="margin-top:8px">E4 Eau d'irrigation : ${num(c.DW)!=null?fmt(num(c.DW))+" m³/ha par cycle (volume saisi plus haut)":"saisir d'abord le volume d'eau par ha et par cycle (plus haut)"}</div><div class="inline" style="margin-top:6px">`;
+ if(L.length>=2){h+=`</div>`;L.forEach(k=>{const n=srcName(a,k);h+=`<div class="inline" style="margin-top:6px">${fld(`c${i}-E4v${k}`,`Volume – ${n} (m³ / ha / cycle)`,"dec",null,c["E4v"+k],er("E4v"+k),d("E4v"+k))}${fld(`c${i}-E4p${k}`,`Prix unitaire – ${n} (DH / m³)`,"dec",null,c["E4p"+k],er("E4p"+k),d("E4p"+k))}</div>`})}
  else h+=`${fld(`c${i}-E4p`,`E4 Prix de l'eau${L.length===1?" – "+srcName(a,L[0]):""} (DH / m³)`,"dec",null,c.E4p,er("E4p"),d("E4p"))}</div>`;
- if(num(c.E4q)!=null)h+=`<div class="calc" style="margin-top:4px">Coût E4 : ${fmt(waterCost(c,a))} DH/ha${L.length>=2?` · somme des volumes par source : ${fmt(L.reduce((t,k)=>t+(num(c["E4v"+k])||0),0))} m³/ha`:""}</div>`;
+ if(num(c.DW)!=null)h+=`<div class="calc" style="margin-top:4px">Coût E4 : ${fmt(waterCost(c,a))} DH/ha par cycle${L.length>=2?` · somme des volumes par source : ${fmt(L.reduce((t,k)=>t+(num(c["E4v"+k])||0),0))} m³/ha`:""}</div>`;
  return h;
 }
 // Listes E2 (engrais) et E3 (traitements par maladie / ravageur)
@@ -848,7 +878,7 @@ function renderElevage(f){
  return h;
 }
 function fmt(n,d=0){return n==null||isNaN(n)?"—":Number(n).toLocaleString("fr-FR",{maximumFractionDigits:d,minimumFractionDigits:d})}
-function sig(){const f=S.form;if(!f)return"";const m=MODULES[S.mod],a=f.a;return visibleMods(f).join(",")+"|"+(m.qs||[]).filter(q=>qVisible(q,f)).map(q=>q.id).join(",")+"|"+(m.id==="mC"?JSON.stringify(volume(a)):"")+"|"+(m.id==="m0"?a.strate+classeOf(a.B1)+a.idExpl:"")+"|"+(m.custom==="elevage"?Object.keys(f.elv||{}).map(k=>k+JSON.stringify(Object.entries(f.elv[k].P||{}).map(([c,x])=>[c,num(x.v)>0,num(x.q)>0]))+JSON.stringify(elvCalc(f.elv[k]))).join(""):"")+"|"+(m.custom==="cultures"?JSON.stringify((f.cult||[]).map(c=>[cultCalc(c,a),E_QP.map(x=>qp(c,x)),(c.E2l||[]).map(x=>[x.q,x.p]),[c.E3ml,c.E3rl].map(L=>(L||[]).map(m=>(m.tr||[]).map(x=>[x.q,x.p])))])):"")}
+function sig(){const f=S.form;if(!f)return"";const m=MODULES[S.mod],a=f.a;return visibleMods(f).join(",")+"|"+(m.qs||[]).filter(q=>qVisible(q,f)).map(q=>q.id).join(",")+"|"+(m.id==="mC"?JSON.stringify(volume(a,f.cult)):"")+"|"+(m.id==="m0"?a.strate+classeOf(a.B1)+a.idExpl:"")+"|"+(m.custom==="elevage"?Object.keys(f.elv||{}).map(k=>k+JSON.stringify(Object.entries(f.elv[k].P||{}).map(([c,x])=>[c,num(x.v)>0,num(x.q)>0]))+JSON.stringify(elvCalc(f.elv[k]))).join(""):"")+"|"+(m.custom==="cultures"?JSON.stringify((f.cult||[]).map(c=>[cultCalc(c,a),E_QP.map(x=>qp(c,x)),(c.E2l||[]).map(x=>[x.q,x.p]),[c.E3ml,c.E3rl].map(L=>(L||[]).map(m=>(m.tr||[]).map(x=>[x.q,x.p])))])):"")}
 function quotaNote(f){
  const a=f.a,cl=classeOf(a.B1);if(!a.strate||!cl||stopped(f))return"";
  const q=quotaOf(a.strate,cl),n=quotaCounts()[a.strate+"-"+cl]||0;
